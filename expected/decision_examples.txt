@@ -1,0 +1,4 @@
+forecast A: mean squared error 9/25; route 2, cost 11, regret 1
+forecast B: mean squared error 9; route 1, cost 10, regret 0
+least squares: first-coordinate MSE 27/40; actions [1, 1, 2, 2]; average regret 1/8
+alternative: first-coordinate MSE 23/16; actions [1, 1, 1, 2]; average regret 0

@@ -1,0 +1,2 @@
+Two sites, three steps: 1229/25 mph; difference 271/25 mph.
+9375 exact grid inequalities; 36 attained equality cases.

@@ -1,0 +1,69 @@
+\contentsline {section}{\numberline {1}Which transportation question is being answered?}{3}{section.1}%
+\contentsline {subsection}{\numberline {1.1}Evidence and choice of comparisons}{3}{subsection.1.1}%
+\contentsline {subsection}{\numberline {1.2}What is known, what can be done, and what is scored?}{4}{subsection.1.2}%
+\contentsline {subsection}{\numberline {1.3}A map of the comparisons}{5}{subsection.1.3}%
+\contentsline {subsection}{\numberline {1.4}From a neural energy to a route}{5}{subsection.1.4}%
+\contentsline {section}{\numberline {2}Which graph represents the problem?}{6}{section.2}%
+\contentsline {paragraph}{What a relabelling preserves.}{6}{section*.1}%
+\contentsline {subsection}{\numberline {2.1}When can an optimal decision respect every relabeling?}{7}{subsection.2.1}%
+\contentsline {paragraph}{Local information versus a whole graph.}{7}{section*.2}%
+\contentsline {section}{\numberline {3}Traffic forecasting: what does the road graph add?}{8}{section.3}%
+\contentsline {subsection}{\numberline {3.1}Observations and the forecast origin}{8}{subsection.3.1}%
+\contentsline {subsection}{\numberline {3.2}How much can one more sensor reveal?}{8}{subsection.3.2}%
+\contentsline {subsection}{\numberline {3.3}Directed diffusion, learned connections, and sensor identity}{11}{subsection.3.3}%
+\contentsline {subsection}{\numberline {3.4}How much can a change of road weights move a graph signal?}{11}{subsection.3.4}%
+\contentsline {subsection}{\numberline {3.5}What the comparisons establish}{13}{subsection.3.5}%
+\contentsline {section}{\numberline {4}Forecasting on a changing sensor network}{13}{section.4}%
+\contentsline {subsection}{\numberline {4.1}What can travel across a graph?}{13}{subsection.4.1}%
+\contentsline {subsection}{\numberline {4.2}A comparison whose answer changes with the panel}{15}{subsection.4.2}%
+\contentsline {subsection}{\numberline {4.3}Which clock defines the forecast?}{15}{subsection.4.3}%
+\contentsline {subsection}{\numberline {4.4}Who enters the denominator?}{16}{subsection.4.4}%
+\contentsline {subsection}{\numberline {4.5}When a dispatch decision needs a distribution}{16}{subsection.4.5}%
+\contentsline {section}{\numberline {5}What a routing model can represent and optimize}{17}{section.5}%
+\contentsline {subsection}{\numberline {5.1}A graph on which no additional layer helps}{17}{subsection.5.1}%
+\contentsline {paragraph}{A six-stop delivery example.}{18}{section*.3}%
+\contentsline {subsection}{\numberline {5.2}Constructing a tour and improving an incumbent}{18}{subsection.5.2}%
+\contentsline {subsection}{\numberline {5.3}Learning from an expert and from route cost}{19}{subsection.5.3}%
+\contentsline {subsection}{\numberline {5.4}A feasible-move mask can encode a hard problem}{20}{subsection.5.4}%
+\contentsline {subsection}{\numberline {5.5}Symmetries that preserve a decision}{21}{subsection.5.5}%
+\contentsline {subsection}{\numberline {5.6}When increasing instance size changes the question}{21}{subsection.5.6}%
+\contentsline {section}{\numberline {6}Learning to construct a route}{22}{section.6}%
+\contentsline {subsection}{\numberline {6.1}From a curve in the plane to a distribution over orders}{22}{subsection.6.1}%
+\contentsline {subsection}{\numberline {6.2}What changes with the encoder, and what changes with search?}{23}{subsection.6.2}%
+\contentsline {subsection}{\numberline {6.3}Directed costs: what a coordinate-only model cannot identify}{24}{subsection.6.3}%
+\contentsline {subsection}{\numberline {6.4}Learning the remaining problem}{25}{subsection.6.4}%
+\contentsline {section}{\numberline {7}From edge scores to complete routes}{26}{section.7}%
+\contentsline {subsection}{\numberline {7.1}What an edge classifier actually learns}{26}{subsection.7.1}%
+\contentsline {subsection}{\numberline {7.2}When does thresholding a heatmap preserve a route?}{27}{subsection.7.2}%
+\contentsline {subsection}{\numberline {7.3}Where decoding and transfer enter the evidence}{29}{subsection.7.3}%
+\contentsline {subsection}{\numberline {7.4}Denoising a graph and searching a colony}{30}{subsection.7.4}%
+\contentsline {subsection}{\numberline {7.5}When can more search recover a poor prior?}{31}{subsection.7.5}%
+\contentsline {section}{\numberline {8}When does learning change a routing decision?}{31}{section.8}%
+\contentsline {subsection}{\numberline {8.1}Constructing a route and testing its feasibility}{32}{subsection.8.1}%
+\contentsline {subsection}{\numberline {8.2}A classical decoder for a learned customer ordering}{32}{subsection.8.2}%
+\contentsline {subsection}{\numberline {8.3}Repairing an incumbent versus beating a competing solver}{33}{subsection.8.3}%
+\contentsline {subsection}{\numberline {8.4}Learning which partial routes to retain}{34}{subsection.8.4}%
+\contentsline {subsection}{\numberline {8.5}Changing the search without changing the tour objective}{34}{subsection.8.5}%
+\contentsline {subsection}{\numberline {8.6}What does the average gap mean?}{35}{subsection.8.6}%
+\contentsline {section}{\numberline {9}When does a better forecast change the decision?}{35}{section.9}%
+\contentsline {subsection}{\numberline {9.1}A calculation for a fixed decision problem}{35}{subsection.9.1}%
+\contentsline {subsection}{\numberline {9.2}How accurate must a forecast be to preserve the route?}{36}{subsection.9.2}%
+\contentsline {subsection}{\numberline {9.3}When learning the decision threshold changes the answer}{38}{subsection.9.3}%
+\contentsline {subsection}{\numberline {9.4}A non-neural demand benchmark}{39}{subsection.9.4}%
+\contentsline {subsection}{\numberline {9.5}Replenishment: the planner changes which forecast is useful}{40}{subsection.9.5}%
+\contentsline {subsection}{\numberline {9.6}Dispatch: which requests were known?}{41}{subsection.9.6}%
+\contentsline {section}{\numberline {10}What archived dispatch and routing decisions establish}{41}{section.10}%
+\contentsline {subsection}{\numberline {10.1}A complete system can exchange places with its competitor}{41}{subsection.10.1}%
+\contentsline {subsection}{\numberline {10.2}A development diagnostic with an invalid cold-start clock}{42}{subsection.10.2}%
+\contentsline {section}{\numberline {11}Computational laboratory: route validation and graph learning}{43}{section.11}%
+\contentsline {subsection}{\numberline {11.1}An exact clock for a single tour}{43}{subsection.11.1}%
+\contentsline {subsection}{\numberline {11.2}Two routes with different costs}{44}{subsection.11.2}%
+\contentsline {subsection}{\numberline {11.3}A route as a function of its departure time}{45}{subsection.11.3}%
+\contentsline {subsection}{\numberline {11.4}A graph filter that can learn the wrong rule}{46}{subsection.11.4}%
+\contentsline {subsection}{\numberline {11.5}Three implementation details worth reading}{47}{subsection.11.5}%
+\contentsline {paragraph}{What the language-level checks establish.}{48}{section*.4}%
+\contentsline {section}{\numberline {12}Choosing a method for a transport study}{49}{section.12}%
+\contentsline {subsection}{\numberline {12.1}A small study suitable for a university team}{49}{subsection.12.1}%
+\contentsline {subsection}{\numberline {12.2}Implications for teaching and practice}{50}{subsection.12.2}%
+\contentsline {paragraph}{Three variations for the board.}{51}{section*.5}%
+\contentsline {section}{References}{52}{section*.8}%

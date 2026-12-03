@@ -1,0 +1,987 @@
+\documentclass[12pt,a4paper]{article}
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage{amsmath,amssymb,array,booktabs,lmodern,microtype,mathtools,tabularx}
+\usepackage[a4paper,margin = 1in]{geometry}
+\usepackage{amsthm}
+\newtheorem{theorem}{Theorem}[section]
+\newtheorem{corollary}[theorem]{Corollary}
+\theoremstyle{definition}
+\newtheorem{definition}[theorem]{Definition}
+\newtheorem{example}[theorem]{Example}
+\usepackage{tocloft}
+\usepackage{xcolor,fancyhdr,tikz,hyperref}
+\definecolor{ink}{HTML}{183E51}
+\definecolor{ruleblue}{HTML}{446F7D}
+\hypersetup{colorlinks = true,urlcolor = ink,linkcolor = ink,citecolor = ink,pdfauthor = {Nguyen Quan Ba Hong},pdftitle = {On Graph Neural Networks for Logistics and Transportation Problems},pdfsubject = {Information, route feasibility and the cost of transport decisions},pdflang = {en},pdfkeywords = {graph neural networks; traffic forecasting; vehicle routing; online dispatch; decision quality}}
+\renewcommand{\headrulewidth}{.3pt}
+\setlength{\parskip}{2pt plus 1pt}\setlength{\parindent}{1.15em}
+\setlength{\emergencystretch}{2em}
+\raggedbottom\setcounter{tocdepth}{1}
+\newcolumntype{L}[1]{>{\raggedright\arraybackslash}p{#1}}
+\newcolumntype{Y}{>{\raggedright\arraybackslash}X}
+\title{\noindent\LARGE\bfseries\color{ink}On Graph Neural Networks for Logistics and Transportation Problems\\\vspace{5mm}\large Information, route feasibility and the cost of transport decisions}
+\author{Nguyen Quan Ba Hong\footnote{University of Management and Technology, Ho Chi Minh City, No. 2, 60CL Street, Quarter 19, Cat Lai Ward, Thu Duc City, Ho Chi Minh City 700000, Vietnam\\E-mail: {\tt hong.nguyenquanba@umt.edu.vn, nguyenquanbahong@gmail.com}}}
+\date{\today}
+
+\begin{document}
+	\maketitle	
+	\begin{abstract}
+		A graph can describe which detectors exchange readings, which customers a vehicle can visit next, or which constraints involve a decision variable. In selected transport studies, the meaning of an edge changes what can be learned from a comparison. On a fixed detector panel, a predictor using local history, identity and calendar is competitive without receiving other detectors' recent readings. On 17 groups of capacitated routing instances, learned repair gives lower mean costs than the tested handcrafted repair in every group; a classical hybrid solver gives lower means than the complete neural repair system in those same groups. On five synthetic inventory instances, two forecasts with different mean squared errors give the same mean cost to the precision printed under one planner. Two competition entrants reverse their order by mean driving duration between the static and simulated dynamic panels; this contrast does not isolate the effect of request revelation. The mathematical examples determine when extra information helps an oracle mean-square forecast, when cost perturbations preserve an optimal decision, and why keeping a candidate graph connected is weaker than retaining a tour. An edgewise cutoff suffices for the connectivity result; the tour result instead bounds the total marginal mass of discarded edges. A final exact routing example computes the latest departure compatible with every appointment.
+	\end{abstract}
+	\medskip\noindent\textbf{Keywords:} graph neural networks; traffic forecasting; vehicle routing; online dispatch; decision quality.
+	
+	\par\noindent\textbf{Mathematics Subject Classification (MSC 2020).} Primary 90B06; Secondary 68T07, 90C35, 62M45.
+	\setcounter{secnumdepth}{3}
+	\setcounter{tocdepth}{3}
+	\tableofcontents
+	
+	\section{Which transportation question is being answered?}
+	A dispatcher deciding whether to send a van now may consult a speed forecast, a list of unserved customers, and the constraints on drivers and vehicles. Each can be represented by a graph. Yet a detector predicting a speed, a network scoring the next customer, and a solver choosing a branching variable do not produce interchangeable outputs. A useful comparison begins with a verb: predict a measurement, choose a visit, repair a route, or certify a plan. Only then is it clear what a smaller error or a shorter route would establish.
+	
+	Three questions organize this report. What information does a graph contribute beyond local observations, identifiers and the calendar? When a learned model works inside a solver, which decisions does it make, and which constraints does the solver enforce? Finally, when a forecast improves, is the action taken on that forecast better under the operator's objective? The examples concern road sensors, goods distribution and replenishment. They do not attempt to cover every mode of transport or every application of machine learning to supply chains.
+	
+	\subsection{Evidence and choice of comparisons}
+	The search log dates the initial targeted literature search to 13 October 2026. Selected primary papers on neural construction, edge-guided search, forecasting and decision-focused learning were examined through 30 November. A separate check on 1 December addressed mathematical antecedents. Neither extension repeated the entire search. The examples below were selected for explanation; their frequency does not estimate how often a method succeeds across the field. Studies were selected because the problem definition, information available to the algorithm, and a comparison with an identifiable alternative could be examined in the original paper. Static and dynamic routing provide the decision cases, traffic forecasting illustrates graph representation and transfer, and inventory routing connects prediction with action. Ba et al.\ classify neural solvers by how they construct or improve solutions, distinguishing the architecture from its role in search \cite[Sec.~II-E, Fig.~2 and Table~II]{ba}. The emphasis here is on contrasts that help distinguish two explanations of a result. A paper and its preprint count as one study; table and figure references indicate which observation is used.
+	
+	Numbers attributed to a study are its authors' reported results. Algebraic examples in this report are illustrative, and the proposed corridor study is a design, not an executed trial. Fixed-panel arithmetic, computer exercises and a development diagnostic are identified separately; no held-out routing campaign was completed. Results are compared within their own panels and objectives. In particular, a road speed error has no conversion into money saved without a dispatch rule, a cost model and observations of what happened after the decision.
+	\subsection{What is known, what can be done, and what is scored?}
+	The same street closure can change three things on different clocks: the physical state of the road, the measurements available to a forecaster, and the routes a dispatcher is permitted to issue. A mathematical description should let these disagree.
+	
+	Denote $[n]\coloneqq\{1,\ldots,n\}$ and $[n]_0\coloneqq[n]\cup\{0\}$ for every $n\in\mathbb{Z}_{\ge1}$.
+	
+	\begin{definition}[An information-constrained transport decision]\label{def:transport}
+		Let $(\Omega,\mathcal F,\mathbb P)$ describe the physical environment, and let the filtration $(\mathcal I_t)$ record information released by time $t$, with $\mathcal I_t\subseteq\mathcal F$. On a product extension a private seed $Z$ is independent of the environment. An action takes values in a measurable space $(A,\mathcal A)$; adjoin an isolated nonreturn symbol $\bot$. The physical graph $G^{\rm phys}_t$ may depend on unrevealed conditions. The encoder's inputs, its message graph $G^{\rm msg}_t$, any graph $H_t$ restricting the search, and the proposed action $u_t\in A\cup\{\bot\}$ must be measurable with respect to $\mathcal I_t\vee\sigma(Z)$, with fitted parameters held fixed. Write $\mathcal U_t(\omega)\subseteq A$ for the physically feasible actions and assume $D_t = \{(\omega,a): a\in\mathcal U_t(\omega)\}\in\mathcal F\otimes\mathcal A$. When the relevant facts are known, an independent validator tests $V_t(a,\omega) = \mathbf1_{D_t}(\omega,a)$. The cost $C_t(a,\omega)$ is measurable on $D_t$ (with its trace sigma-algebra) and expressed in the stated physical or monetary units.
+	\end{definition}
+	The validator may know more than the dispatcher did. A planner can enforce a deadline with known travel times; one depending on an unrevealed travel time needs a model of uncertainty and a later check. A nonreturn does not establish that $\mathcal U_t$ is empty. For example, suppose we minimize mean cost over all requests and every successful trip costs strictly more than zero. Giving a nonreturn cost zero then makes declining a trip look cheaper than completing it. A fallback cost or service penalty must be specified separately if it is used.
+	
+	At 08:00 a driver at the depot can physically reach two shops, but only one has released its order. A speed sensor at the other shop can still supply a reading if its packet has arrived. That shop may thus be present in both road and message graphs but absent from the set of released delivery requests. Conversely, an edge removed for speed by a search algorithm can still be physically traversable. For a linear route objective, writing $\chi(u)$ for the vector of arc traversal counts gives $C_t(u) = c_t^\top\chi(u)$; it does not turn a time window into a component of cost or certify that the route returns to its depot.
+	
+	The forecast question is how much a released signal changes the best prediction (Theorem~\ref{thm:forecast-gain}); the decision question is whether the error crosses a boundary between routes (Theorem~\ref{thm:routecostradius}). The distinction between a connected search graph and a completable tour is made precise in Theorems~\ref{thm:marginal-cut} and~\ref{thm:discarded-tour-mass}. For a route that has actually been proposed, Theorem~\ref{thm:departure-profile} gives the exact interval of on-time departures.
+	
+	\subsection{A map of the comparisons}
+	A tensor of predicted speeds, a probability vector over actions, an edge heatmap and a completed route answer different questions and have different failure modes. Some carry physical units; both a probability and a normalized edge score may be dimensionless. Table~\ref{tab:map} follows each of these objects from the model to its use. It identifies the comparison that would distinguish a benefit of the model from a benefit of its inputs or its surrounding solver.
+	\begin{table}[htbp]\centering\small
+		\caption{Model output, operational use and informative control.}\label{tab:map}
+		\begin{tabularx}{\linewidth}{@{}L{.20\linewidth}YL{.35\linewidth}@{}}\toprule
+			Output & Use in the decision process & Control for the comparison\\\midrule
+			Speed at a detector & Monitoring or an input to a later planner & Same temporal predictor with road, rewired or self-only messages; retain identity and calendar in the control.\\
+			Next-customer probabilities & Sequential construction with a mask and a stopping rule & Same legal moves, sampling allowance and final selection; replay the physical route.\\
+			Edge scores & Rank, downweight or forbid transitions in search & Hold candidate count and solver fixed; measure whether a feasible completion remains.\\
+			Repair decisions & Reinsert removed customers into an incumbent & Fix the starting plan, destruction operator and search budget; compare full solvers separately.\\
+			Scenario demands or costs & Select visits, delivery quantities or dispatches & Feed forecasts to the same planner and charge for shortages and late or missing dispatches.\\\bottomrule
+		\end{tabularx}
+	\end{table}
+	Sections~\ref{sec:trafficforecasts} and~\ref{sec:advancedtraffic} develop the sensor example. Sections~\ref{sec:route-construction} and~\ref{sec:edgepriors} contrast two uses of a neural routing model, and Section~\ref{sec:decisions} connects forecasting to operating costs. Section~\ref{sec:reanalysis} examines saved decisions; Section~\ref{sec:route-laboratory} gives a practical session with independently checked programs.
+	
+	\subsection{From a neural energy to a route}
+	An early illustration is the travelling salesperson network of Hopfield and Tank \cite[Sec.~III]{hopfield}. Entry $(i,j)$ of an array represents city $i$ in tour position $j$. A binary permutation matrix---one unit entry in each row and column---can be read as a tour. The energy favors this structure and short distances between consecutive positions. Knowing the energy decreased, however, does not establish that the output is such a matrix, much less the shortest tour. A modern constructor instead represents the partial list explicitly and excludes already visited cities; a hybrid can leave the construction to an algorithm and learn only which alternatives deserve attention. Throughout the report, the decisive distinction is where the rules for a valid output enter.
+	\section{Which graph represents the problem?}\label{sec:threegraphs}
+	
+	A parcel can pass through ten road junctions on its way from one customer to the next. On a road graph those junctions are vertices and the streets are directed arcs. On a customer graph the entire trip may be one arc, labelled with the shortest travel time at a specified departure time. If travel time depends on departure time, a single constant label cannot generally represent all such trips. In a delivery formulation with a binary variable for each possible trip, the same trip becomes a \emph{vertex} in a third graph. The neighbours of that vertex are equations or inequalities. Messages between a trip variable and its constraints describe restrictions on a decision. For example, suppose two-way roads connect depot $D$ to junction $J$ and then to customers $A$ and $B$. The customer graph can have a single arc $D\!\to\! A$ for $D\!\to\!J\!\to\!A$. If $x_{DA}$ and $x_{BA}$ are the only possible incoming arc variables at $A$, its visit constraint $x_{DA}+x_{BA} = 1$ is a vertex joined to both variables in the formulation graph.
+	
+	Gasse et al.\ illustrate the third representation for mixed-integer linear programs \cite[Secs.~3--5, Fig.~2]{gasse}. At a node of the search tree, let $A$ be the coefficient matrix of the current linear relaxation. Its row vertices represent constraints, its column vertices represent variables, and an edge joins row $i$ and column $j$ precisely when $A_{ij}\ne0$. Each edge carries a coefficient normalized per constraint; the vertex features include dual information and the fractionality of a variable's current relaxation value (\href{https://arxiv.org/abs/1906.01629v3}{author supplement}, Sec.~2.1, Table~2). The network first sums messages from variables at each constraint and then sends messages from the updated constraints back to the variables. Shared functions transform each message and combine its sum with the receiving vertex's features. A variable-wise readout scores each column. A softmax restricted to fractional integer candidates yields a branching policy. The training target is the variable chosen by strong branching, which probes child relaxations to assess the likely improvement in the bound. The network chooses where to branch; the solver processes both branches as needed, maintains bounds and checks candidate solutions. If the search closes the optimality gap under its stated tolerances, the certificate comes from the solver. The study includes capacitated facility location among four benchmark families; it does not measure delivery-route performance.
+	
+	\paragraph{What a relabelling preserves.}
+	Fix the attributed relaxation at one search node. Relabeling constraints and variables by permutation matrices $P$ and $Q$ sends $A$ to $PAQ^\top$, each vertex feature to its new index, and each edge feature to the corresponding row--column pair. Shared update maps and sums then reorder the final variable scores in the same way, provided all features and the candidate mask follow their vertices. The score vector is \emph{equivariant}; its individual entries are indexed by variables. It does not follow that rerunning a solver after reordering its input will generate the same search tree. Choosing the first index among tied maxima can even destroy equivariance of the selected action.
+	
+	\subsection{When can an optimal decision respect every relabeling?}
+	\label{sec:symmetric-choice}
+	Equivariant scores are often followed by an instruction to select the highest-scoring action. What happens at a tie? Exchanging two identical customers may leave the input exactly as it was, while exchanging the two possible next stops. The question is whether the \emph{required output} can share the symmetries of that particular input.
+	
+	Let a finite group $G$ of admissible relabelings act on a finite set of instances $X$ and a finite action space $A$. An instance includes all available attributes and, for a sequential decision, the current state and visited set. Let $\mathcal{O}(x)\subseteq A$ be its nonempty set of optimal feasible actions. Assume $\mathcal{O}(gx) = g\mathcal{O}(x)$ for all $g,x$, where $g\mathcal{O}(x) = \{ga:a\in \mathcal{O}(x)\}$. For example, this holds if relabeling carries feasible actions bijectively to feasible actions and preserves their objective values. The \emph{stabilizer} $G_x = \{g\in G:gx = x\}$ consists of the relabelings that leave the entire observed instance unchanged. The following criterion is the classical correspondence between equivariant maps out of an orbit and points fixed by its stabilizer, restricted to optimal actions \cite[Sec.~1.3, Example~1.3.3]{tdorbit}.
+	
+	\begin{theorem}[Criterion for an equivariant optimal choice]\label{thm:selector}
+		A deterministic rule $f:X\to A$ satisfying $f(x)\in \mathcal{O}(x)$ and $f(gx) = gf(x)$ exists if and only if, for one representative $x$ of each orbit, there is an $a_x\in \mathcal{O}(x)$ fixed by \emph{every} member of $G_x$.
+	\end{theorem}
+	\begin{proof}
+		If $f$ exists and $h\in G_x$, then $hf(x) = f(hx) = f(x)$, so the chosen action has the required property. Conversely, choose such an $a_x$ for each representative and set $f(gx) = ga_x$. If $gx = g'x$, then $g'^{-1}g\in G_x$, so $ga_x = g'a_x$: the prescription is unambiguous. The correspondence property gives $ga_x\in \mathcal{O}(gx)$; applying any $k\in G$ to this prescription gives $f(kgx) = kga_x = kf(gx)$.
+	\end{proof}
+	
+	\begin{example}[Two interchangeable next stops]
+		A van is at depot $0$. It must visit customers $u,v$ once and return. All three undirected edges take one minute, service times are zero, and no observed attribute distinguishes the customers. Both orders return in three minutes. For the output \emph{next customer}, $\mathcal{O}(x) = \{u,v\}$. Swapping $u$ and $v$ fixes the input but fixes neither action: no deterministic equivariant choice exists. Selecting the first array entry breaks relabeling equivariance. If the required output is the \emph{undirected edge set} of the whole cycle, both orders give the same triangle, which is fixed. The obstruction belongs to the specified output.
+	\end{example}
+	
+	A distinct physical priority carried along with each customer can break the symmetry; this changes the attributed instance. A learned identity vector likewise belongs to a particular customer only if its assignment is carried along under relabeling; a row's storage position is not such an attribute. Neither the criterion nor that convention gives a pretrained vector to an unseen customer. Alternatively, the uniform distribution on $\mathcal{O}(x)$ is always equivariant \emph{in law}: relabeling pushes it to the uniform distribution on $\mathcal{O}(gx)$. At the tied depot each customer then has probability $1/2$. This does not give a pathwise equivariant selection for the same, untransformed random seed: with that seed fixed the rule is deterministic, and the swap obstruction remains. The criterion is an existence statement, not an efficient algorithm for computing the optima.
+	
+	\paragraph{Local information versus a whole graph.}
+	Consider two complete Euclidean triangles with side lengths $(2,3,4)$ and $(2,3,4.5)$. Give all vertices the same initial feature, use distances as the only edge attributes, and place the root where the sides of lengths 2 and 3 meet. A single round that aggregates messages from incident edges and the neighbours' initial features produces the same root state in both triangles. Yet their closed tours have lengths 9 and 9.5. The collection of all vertices' incident-length multisets distinguishes the two graphs; the signatures in the first case are $\{2,3\}$, $\{2,4\}$ and $\{3,4\}$, so the opposite side appears twice. The readout here retains the exact multiset of signatures, including one empty signature per isolated vertex. Indeed, on any finite simple undirected graph with globally distinct edge labels, that entire collection recovers the labelled edges by pairing the two occurrences of each label, up to a renaming of vertices. An exact graph-level description and a learned local representation thus answer different questions. For a routing model the pertinent question is which information reaches the decoder before it commits to a move.
+	\section{Traffic forecasting: what does the road graph add?}
+	\label{sec:trafficforecasts}
+	
+	Two detectors can record the same speed for the past hour and still face quite different next hours. An inward-bound carriageway just before the morning peak is one example; the opposite carriageway at the same time is another. Each detector's identity and the calendar can distinguish their routine patterns. Now suppose a queue starts downstream of one detector on an otherwise quiet day. A recent reading from that location could be useful before anything unusual appears in the detector's own history. These are different reasons why a shared predictor that sees only local speed may make a poor forecast. The routine difference can be learned from the calendar and detector identity alone. A downstream reading offers evidence about this particular queue; an incident alert available at the same time could do so as well.
+	
+	\subsection{Observations and the forecast origin}
+	
+	Let \(X_t\in\mathbb R^{n\times p}\) be the observations at time \(t\), with one row per detector and \(p\) measured features. At forecast origin \(t\), the available information consists of the readings and missingness indicators received by \(t\) (excluding later backfills), the known calendar, and any network description already available. The target \(y_{i,t+h}\) is the speed or flow at detector \(i\) and horizon \(h>0\); speed and flow have different units and should be assessed separately. A five-minute series gives twelve targets in the next hour. An error at the twelfth step and an average over all twelve steps answer different questions. A closure published before \(t\) can enter the history of information. The realized duration of an incident that has yet to clear cannot be calculated or determined.
+	
+	\subsection{How much can one more sensor reveal?}
+	\label{sec:information-gain}
+	At a fixed forecast horizon, what is the greatest reduction in squared error that a fresh reading from a neighboring detector can buy? This is a question about information before it is a question about networks. A fitted model may fail to use a worthwhile reading; a better temporal model may win without using a new reading at all.
+	
+	\begin{definition}[Forecast information and oracle risk]\label{def:forecast-information}
+		Fix the distribution of forecast cases, including the rule for choosing a detector and an issue time. Let \(Y\) be its real-valued target at a fixed horizon \(h>0\), with \(\mathbb E[Y^2]<\infty\). An information set \(\mathcal H\) is a sigma-field: in a finite example, its atoms are the groups of cases that look identical to the forecaster at issue time. A permitted forecast is constant on each such group. Write
+		\begin{equation*}
+			m_{\mathcal H} = \mathbb E[Y\mid\mathcal H],
+			\qquad R^*(\mathcal H) = 
+			\inf_{f\in L^2(\mathcal H)}\mathbb E[(Y-f)^2].
+		\end{equation*}
+		Here \(L^2(\mathcal H)\) consists of square-integrable forecasts measurable with respect to \(\mathcal H\). The infimum imposes no architectural, data or computing budget; it is an oracle comparison.
+	\end{definition}
+	
+	Take \(\mathcal F\) to contain the local history, its missingness indicators, site identity and calendar. Let \(N\) be the neighboring readings and their availability flags actually received by the issue time. Then \(\mathcal G = \sigma(\mathcal F,N)\) refines \(\mathcal F\): cases formerly indistinguishable can now be told apart. A fixed map supplied to everyone is not a new random observation. It can still alter a model class or determine \emph{which} live readings are accessible. Two equally sized but differently wired neighborhoods need not give nested information sets. The result below specializes the comparison of strictly consistent point forecast scores under nested information to squared loss \cite[Sec.~2.2, Cor.~2]{holzinfo}; the proof identifies the exact gain.
+	
+	\begin{theorem}[Exact value of additional information under squared error]\label{thm:forecast-gain}
+		Under Definition~\ref{def:forecast-information}, for \(\mathcal F\subseteq\mathcal G\), the uniquely optimal forecasts up to null events are \(m_{\mathcal F}\) and \(m_{\mathcal G}\), respectively. Their risk difference satisfies
+		\begin{equation*}
+			\begin{split}
+				R^*(\mathcal F)-R^*(\mathcal G)
+				& = \mathbb E\!\left[(m_{\mathcal G}-m_{\mathcal F})^2\right]\\
+				& = \mathbb E\!\left[\operatorname{Var}(m_{\mathcal G}\mid\mathcal F)\right].
+			\end{split}
+		\end{equation*}
+		The gain is strictly positive exactly when the fine forecast differs from the coarse forecast with positive probability.
+	\end{theorem}
+	\begin{proof}
+		For \(f\in L^2(\mathcal H)\), write \(Y-f = (Y-m_{\mathcal H})+(m_{\mathcal H}-f)\). The cross term has expectation zero: condition on \(\mathcal H\), where its second factor is known and its first has conditional mean zero. Thus the risk equals \(\mathbb E[\operatorname{Var}(Y\mid\mathcal H)]+\mathbb E[(m_{\mathcal H}-f)^2]\). This proves optimality and uniqueness. Now apply the same identity with \(\mathcal H = \mathcal G\) and \(f = m_{\mathcal F}\), which is admissible by nesting. Finally, averaging a fine conditional mean over each coarse group gives \(\mathbb E[m_{\mathcal G}\mid\mathcal F] = m_{\mathcal F}\), yielding the variance form. A nonnegative square has expectation zero precisely when it vanishes almost surely.
+	\end{proof}
+	
+	\begin{corollary}[How often must the signal change the forecast?]\label{cor:forecast-binary}
+		Suppose the only new input is a binary flag \(N\). Given \(\mathcal F\), let \(p = \Pr(N = 1\mid\mathcal F)\) and let \(\mu_1,\mu_0\) denote the two fine means. The gain is
+		\begin{equation*}
+			\mathbb E\!\left[p(1-p)(\mu_1-\mu_0)^2\right].
+		\end{equation*}
+		Use zero for the integrand on strata where \(p = 0\) or \(1\); a mean on an unobserved branch is immaterial. If the speeds always lie in \([a,b]\), \(a<b\), the gain is at most \((b-a)^2/4\), and this constant is sharp.
+	\end{corollary}
+	\begin{proof}
+		On a coarse group with \(0<p<1\), the fine mean takes two values with probabilities \(p\) and \(1-p\). Its conditional variance is \(p(1-p)(\mu_1-\mu_0)^2\). Apply Theorem~\ref{thm:forecast-gain} and bound the two factors using \(p(1-p)\le 1/4\) and \(|\mu_1-\mu_0|\le b-a\). Equality is possible with constant local information, a fair flag, and a future speed that is \(a\) or \(b\) according to the flag.
+	\end{proof}
+	The squared separation of the two means is only half the picture: the flag must sometimes take both values among cases that otherwise look alike. A large difference between two sites does not supply this within-site variation.
+	
+	\begin{example}[One road signal, two different uses]\label{ex:forecast-gain}
+		Suppose the local speed history is identical in every case. The site is either east or west, and a neighboring detector reports a flag at the issue time. Each row below has probability \(1/4\); the two possible future speeds within each row are equally likely. These illustrative speeds are in km/h.
+		\begin{center}
+			\begin{tabular}{@{}llrr@{}}\toprule
+				Site & Neighbor flag & Possible speeds & Conditional mean\\\midrule
+				East & Clear & \(58,\ 62\) & 60\\
+				East & Queued & \(38,\ 42\) & 40\\
+				West & Clear & \(38,\ 42\) & 40\\
+				West & Queued & \(34,\ 46\) & 40\\\bottomrule
+			\end{tabular}
+		\end{center}
+		Without identity or flag, predict 45. Identity alone gives 50 in the east and 40 in the west. The fine oracle predicts the last column. Its MSE is \((4+4+4+36)/4 = 12\) in squared speed units. The gain from adding the flag to identity is \((10^2+(-10)^2+0+0)/4 = 50\); adding identity to local history had already gained \(25\). Hence the three risks are \(87,62,12\). Comparing only the first and last would credit the flag with an improvement partly supplied by identity.
+		
+		In the west the conditional mean never moves, yet the probability of a speed below \(35\) changes from zero when clear to \(1/2\) when queued. Thus zero mean-square gain in a stratum does not imply conditional independence. It says exactly that the extra variable cannot improve the oracle \emph{mean} forecast there. To see an operational consequence, call a speed below 35 a slowdown. Charge one unit for a false alert, two for a missed slowdown, and zero for a correct decision. In the west the slowdown probability before seeing the flag is \(1/4\). Without the flag, silence costs \(1/2\) in expectation and an alert costs \(3/4\); choose silence. With the flag, stay silent when clear and warn when queued. Conditional on the queued flag that warning costs \(1/2\) on average, half as much as silence; averaged over both flags the cost is \(1/4\). These costs are stipulated, not measured. The alert improves strictly even though the mean-speed forecast does not move.
+	\end{example}
+	
+	For fixed fitted predictors \(f_{\mathcal H}\in L^2(\mathcal H)\), \(\mathcal H\in\{\mathcal F,\mathcal G\}\), define their excess risks \(A_{\mathcal H} = \mathbb E[(f_{\mathcal H}-m_{\mathcal H})^2]\) under the evaluation law. The proof gives the difference in population risks (coarse minus fine) as the oracle gain \emph{plus} \(A_{\mathcal F}-A_{\mathcal G}\). A fitted graph model can therefore lose despite a positive oracle gain. Nor does the theorem assert transfer. Swap the two eastern conditional distributions in the example at deployment, keeping the site and flag frequencies fixed. The old identity-only forecast still has risk 62. The old fine predictor now misses each eastern conditional mean by 20 and has risk \(12+\tfrac12\,20^2 = 212\). Under the new law a refitted oracle would again achieve 12. It is the frozen predictor, not the information inequality, that failed.
+	
+	The theorem is specific to a common evaluation law and to squared error, which elicits the mean \cite[p.~751]{tpoint}. Do not apply its variance formula to the reported MAEs below. If \(M\) denotes the indicator that a held-out target was observed and \(\Pr(M = 1)>0\), the observed-target estimand uses the conditional law given \(M = 1\) for both methods. This is a scoring convention, not permission to supply a future mask to the model. Unless that conditioning leaves the relevant risks unchanged, the conclusion concerns observed targets only. For an empirical spatial comparison, keep issue times, horizons, valid-target denominators and local features fixed, then vary the accessible readings. Such a comparison measures fitted predictors; it does not estimate oracle information gain without further assumptions.
+	
+	\subsection{Directed diffusion, learned connections, and sensor identity}
+	
+	Li et al.\ \cite{dcrnn} construct a graph on detectors, weighting nearby pairs by a thresholded function of directed road distance. An edge therefore represents proximity along the road network; it need not be a physical road segment between two consecutive intersections. Let \(W\) be the weighted adjacency, \(P\) its row-normalized form, and \(Q\) the row-normalized transpose of \(W\). On nonzero-degree rows these are weighted averaging operators; for an empty row one may set its normalized weights to zero. With \(X\in\mathbb R^{n\times p}\), the linear part of their multichannel layer, before the activation in Eq.~(3), can be written
+	\begin{equation*}
+		\mathcal D(X) = \sum_{k = 0}^{K-1}
+		\bigl(P^kX B_k+Q^kX C_k\bigr),
+		\qquad B_k,C_k\in\mathbb R^{p\times q}.
+	\end{equation*}
+	Each term has \(n\) rows and \(q\) output channels. Row \(i\) pools signals along directed walks of length \(k\); separate coefficients let the two directions have different effects. DCRNN applies these filters inside recurrent gates. Its encoder reads the history, and its decoder predicts successive future readings. During training, scheduled sampling varies whether the preceding decoder input comes from observations or predictions; at forecasting time the future observations are unavailable.
+	
+	Graph WaveNet uses dilated temporal convolutions: a filter at time \(t\) reads positions \(t,t-d,t-2d,\ldots\) for dilation \(d\). Its graph convolution can combine road-derived weights with a matrix learned from two tables of sensor embeddings \cite{graphwavenet}. For \(E,F\in\mathbb R^{n\times r}\), the latter is \(\operatorname{softmax}_{\rm row}(\operatorname{ReLU}(EF^\top))\). It is generally asymmetric. With finite logits its entries are positive, so applying ReLU before softmax does not select a sparse set of roads. For fixed fitted embeddings this matrix is the same at every forecast origin. A large learned weight alone provides no evidence that vehicles travel between those two sensors.
+	
+	Shao et al.'s STID takes another approach \cite{stid}. A shared multilayer perceptron receives an encoding of one sensor's history together with learned vectors for the sensor, the time of day, and the day of the week; its output gives all forecast horizons. Other sensors help determine the shared parameters during fitting, but their recent readings do not enter that sensor's prediction. A sensor lookup table can be relabeled consistently by permuting its rows with the sensors. It supplies no trained row for a new detector. Good performance in a later month at familiar sites therefore does not establish performance in a new city.
+	
+	\subsection{How much can a change of road weights move a graph signal?}
+	A road link can be measured inaccurately even when the speed readings are exact. Suppose the operator changes how heavily a detector weights incoming readings, with all readings held fixed. Asking whether this can change the output by five miles per hour is a stability question. Asking whether the other detectors help predict tomorrow's speed is a question about information. The two need different hypotheses.
+	
+	\begin{definition}[A normalized message operator]\label{def:kernel}
+		On a finite aligned vertex set \(V\), a row-stochastic matrix \(P\) is a nonnegative matrix with every row summing to one. Its action on a scalar signal \(x:V\to\mathbb R\) is \((Px)_i = \sum_j P_{ij}x_j\); row \(i\) identifies the senders to receiver \(i\). For two such matrices let
+		\begin{equation*}
+			\delta = \max_{i\in V}\tfrac12\sum_j |P_{ij}-\widetilde P_{ij}|,
+			\qquad \operatorname{osc}(x) = \max_j x_j-\min_j x_j .
+		\end{equation*}
+		Here \(\delta\) is the largest fraction of any row's mass that must be moved to obtain the other row. An isolated detector in this model receives a self-loop of weight one. A zero row without this convention is not a probability distribution.
+	\end{definition}
+	For transitions, total variation is half the row's $\ell^1$ discrepancy. Abate, Redig and Tkachev bound perturbations of the entire path law \cite[Thm.~2, Eq.~(2.2)]{abatekern}; Lobel and Parr give the corresponding endpoint-overlap bound and a sharp two-state example \cite[Secs.~3.2 and 3.4]{lobelparr}. The following finite-state version expresses the consequence in the units of a detector reading.
+	\begin{theorem}[Sharp sensitivity of a directed diffusion]\label{thm:kernel}
+		For every integer \(k\ge1\),
+		\begin{equation*}
+			\bigl\|P^kx-\widetilde P^kx\bigr\|_\infty
+			\le \operatorname{osc}(x)\,[1-(1-\delta)^k].
+		\end{equation*}
+		For every \(0\le\delta\le1\) and \(k\ge1\), equality is attainable on a two-vertex graph. This is a worst-case bound given only the one-step discrepancy, not an assertion that errors always grow with depth on a fixed network.
+	\end{theorem}
+	
+	\begin{proof}
+		Start two walks from the same receiver. At a common vertex \(i\), give them the same next vertex \(j\) with joint mass \(\min(P_{ij},\widetilde P_{ij})\), and distribute the remaining mass according to the residual rows. The common masses sum to at least \(1-\delta\). If the walks have separated, use any coupling with the required marginals. The probability that they have stayed together for all \(k\) steps is consequently at least \((1-\delta)^k\); independence of successive agreement events is unnecessary. The two \(k\)-step outputs are expectations of \(x\) at the two endpoints. The random difference $x(X_k)-x(\widetilde X_k)$ is zero when the endpoints agree and has magnitude at most $\operatorname{osc}(x)$ otherwise. The absolute difference of expectations is therefore at most $\operatorname{osc}(x)$ times the probability of unequal endpoints, which is at most $1-(1-\delta)^k$. The common-mass construction is the finite coupling argument for total variation \cite[Sec.~4.2, Prop.~4.7]{mcmt}.
+		For equality take \(P = I_2\), let the first row of \(\widetilde P\) be \((1-\delta,\delta)\), and let its second row be \((0,1)\). Once a walk leaves vertex 1 it cannot return. At vertex 1 the difference in outputs therefore has magnitude \(|x_1-x_2|\,[1-(1-\delta)^k]\).
+	\end{proof}
+	
+	\begin{example}[A fast and a slow segment]\label{ex:roadkernel}
+		Use current speeds \(x = (60,20)\) mph in the equality construction. If the message operator sends a tenth of its first row's weight to the slower site, three successive applications give \(60(0.9)^3+20[1-(0.9)^3] = 49.16\) mph instead of \(60\). The difference is \(10.84\) mph. On the same graph a constant speed would be unchanged for every \(k\). The quantity \(k\) counts message steps in a layer; it is not a forecast horizon measured in minutes. The construction demonstrates sensitivity for this signal and operator, not better traffic predictions for either set of weights.
+	\end{example}
+	
+	For a scalar polynomial filter \(g_P(x) = \sum_{k = 0}^{K}b_kP^kx\) with fixed coefficients, the triangle inequality gives
+	\begin{equation*}
+		\|g_P(x)-g_{\widetilde P}(x)\|_\infty
+		\le \operatorname{osc}(x)\sum_{k = 1}^{K}|b_k|[1-(1-\delta)^k].
+	\end{equation*}
+	The constant term cancels. If the nonconstant coefficients have the same sign, the two-site example attains the displayed bound simultaneously for all terms. Signed coefficients can cancel, so an individual filter may be much less sensitive. A common pointwise 1-Lipschitz activation cannot increase this particular difference. Bounds for an entire recurrent network or for attention whose weights change with the inputs would require additional bounds on its updates. This is why the diffusion formula alone does not certify the stability of a deployed DCRNN.
+	
+	\subsection{What the comparisons establish}
+	
+	On METR-LA, the validation curves in Li et al., Fig.~3, favor bidirectional diffusion over replacing its transitions with identity matrices at roughly matched parameter counts \cite{dcrnn}. In the latter variant no messages arrive from other sensors. This supports the use of neighboring readings in that recurrent architecture. It does not distinguish the value of the actual road geometry from the value of allowing any informative cross-sensor exchange.
+	
+	On the 325-detector PEMS-BAY speed panel, Shao et al.\ \cite[Secs.~4.1--4.2, Tables~1 and 3]{stid} use twelve readings spaced five minutes apart and report a 70:10:20 train/validation/test split. At the one-hour horizon their mean absolute errors are 1.89 for STID and 1.99 for DCRNN; at 15 minutes both STID and Graph WaveNet report 1.30. Caltrans defines the upstream five-minute station field ``Avg Speed'' in miles per hour \cite{pemsfields}. Table~3 does not label the MAE unit; the conversion from that field to the published scores has not been independently verified. Li et al.'s own one-hour DCRNN entry is 2.07 \cite[Table~1]{dcrnn}; it is a different evaluation of the same method. The 0.10 contrast belongs to Shao et al.'s table. It has no paired uncertainty estimate, and the paper does not document a common valid-target count, imputation procedure or tuning budget for all entries. It compares complete predictors, not one predictor with its road edges switched off.
+	
+	The two comparisons motivate separate controls. Removing all inter-sensor messages tests exchange within a given architecture. Rewiring the road edges while preserving degrees tests whether their particular arrangement helps; giving the model detector and calendar identifiers tests another source of predictive information. Section~\ref{sec:design} specifies how to keep these controls distinct.
+	\section{Forecasting on a changing sensor network}
+	\label{sec:advancedtraffic}
+	Suppose an operator installs a detector on a road where neighboring detectors have reported for years. A forecaster may know the road connection before installation, learn how the new detector usually behaves after several weeks, and observe the detector's first twelve readings before issuing its first one-hour forecast. These are three different information budgets. A method that works in the third setting need not work before the first reading arrives. Moving the cut between what has and has not been observed changes the question as much as changing the network architecture.
+	
+	\subsection{What can travel across a graph?}
+	A one-step average over a road graph encodes a specific claim: a reading at the receiving detector can be informed by readings on selected roads under a specified convention for direction. A queue can propagate upstream against traffic, so there is no reason to identify the direction of information flow with legal vehicle movement. A simple comparator fits a regression to the detector's own recent deviations from a seasonal median, then adds lagged upstream or downstream deviations. Fit both versions using the same dates, common target observations and comparable regularization searches. This directly asks whether new readings at neighboring sites improve a linear forecast before asking whether nonlinear mixing helps. At a new detector even the seasonal median needs a definition: one may use a calendar profile fitted across training sites, but cannot use the new site's eventual test-period profile.
+	
+	For an undirected weighted graph there is a useful bridge between spectral and diffusion filters \cite[Prop.~2.2 and App.~C]{dcrnn}. Let $W = W^\top\geq0$ entrywise, let $D$ be the diagonal matrix of strictly positive weighted degrees, let $P = D^{-1}W$, and set $L = I-D^{-1/2}WD^{-1/2}$. Then
+	\begin{equation*}
+		I-L = D^{1/2}PD^{-1/2},
+		\qquad
+		p(L) = D^{1/2}\,p(I-P)\,D^{-1/2}
+	\end{equation*}
+	for every polynomial $p$. The second identity follows by multiplying the first identity in the corresponding polynomial in $L$, canceling adjacent degree factors. Thus a spectral polynomial of degree at most $k$ can be expressed, after changing coordinates, by powers of the random walk up to $k$. The identity requires no assumption that the largest Laplacian eigenvalue is exactly two. It does not assert that $p(L)x$ equals $p(I-P)x$ on the same unscaled signal. Nor does it turn a directed road network into an undirected one: a one-way link can carry information that symmetrizing $W$ erases.
+	
+	STAEformer learns which sites should exchange information without taking a surveyed road adjacency as input \cite[Secs.~3.1--3.2]{tstae}. For $P_0$ history frames and $n$ detectors it appends a trainable vector $e_{ri}$ to each token at relative history position $r$ and detector $i$. A token also encodes the recorded value and its calendar time. The table $(e_{ri})$ is shared across forecast origins. Temporal attention first mixes positions within a site's history; spatial attention can subsequently mix all sites for each position. To see the distinction, let $U\in\mathbb R^{n\times d}$ hold the temporally processed vectors at one position and let $W_Q,W_K,W_V\in\mathbb R^{d\times b}$ denote projection matrices for a head. Its spatial output is
+	\begin{equation*}
+		\operatorname{softmax}_{\rm row}\!\left((UW_Q)(UW_K)^\top/\sqrt b\right)\,(UW_V)
+		\in\mathbb R^{n\times b}.
+	\end{equation*}
+	The weight of detector $j$ for detector $i$ can depend on both current histories. A link in this matrix is neither an observed street nor evidence that changing traffic on one street will change the other. A final regression maps the sequence of hidden features at each detector to its entire vector of future values. The learned table has a row of vectors for each trained location; a previously unseen location needs an explicit initialization or an alternative that constructs these vectors from available attributes.
+	
+	For one head, the two attention axes require on the order of $b(nP_0^2+P_0n^2)$ arithmetic operations for the score and value products, excluding projections and the remaining layers. Materializing both sets of weights uses on the order of $nP_0^2+P_0n^2$ entries; this counts the arrays, not memory traffic in a particular kernel. By contrast a single sparse road transition applied to $b$ channels uses on the order of $|E|b$ arithmetic operations per frame, given its stored edges. Neither expression includes training, building a road graph, or the time needed to deliver a forecast. A dense model can still be faster on a particular accelerator. Which forecasts reach the dispatcher before the deadline requires timing the deployed system.
+	
+	\subsection{A comparison whose answer changes with the panel}
+	On fixed traffic-flow panels, Liu et al. report errors averaged over twelve five-minute forecast horizons, following twelve input frames \cite[arXiv v5, Sec.~4.1 and Tables~2--4]{tstae}. Their Table~3 gives PEMS03 MAEs of $15.35$ for STAEformer and $15.33$ for STID; on PEMS07 the same entries are $19.14$ and $19.61$. Subtracting the local model's printed MAE gives $+0.02$ on the first panel and $-0.47$ on the second. PEMS03 has 358 detectors; PEMS07 has 883. Both use the authors' $6{:}2{:}2$ allocation. These are flow errors, not speed errors or errors at the twelfth horizon alone. The tables supply no paired sampling uncertainty. The reversal neither establishes significance nor identifies detector count as its cause.
+	
+	Table~4 asks a different question. Removing the learned site-by-history-position embedding from STAEformer on PEMS07 raises its reported MAE from $19.14$ to $22.37$. Both variants retain the ability to mix sites. What this comparison supports is the value of that embedding in the reported configuration; it is not a test of physical road geometry or an evaluation of previously unseen detectors. The implementation description specifies a GeForce RTX 3090, Adam, and four attention heads; those facts do not establish equal tuning effort across all competing systems. There is even a small ambiguity within the same paper: the PEMS04 full-model RMSE and MAPE in Table~3 are $30.18$ and $11.98\%$, whereas Table~4 prints $30.29$ and $12.01\%$; its MAE is $18.22$ in both. The tables do not explain the discrepancy. An effect whose interpretation depends on choosing one pair should remain unresolved.
+	
+	\subsection{Which clock defines the forecast?}
+	Suppose a five-minute service issues twelve forecasts at 08:00, for targets 08:05 through 09:00. Its next issue at 08:05 forecasts 08:10 through 09:05. Eleven target times occur in both issues. Assigning these issues at random to training and test can place the same measured outcome on both sides of a split. For a chronological partition ending at time $s$, assign a training origin only if its last target is at or before $s$; assign a test origin only if all its targets lie in the designated test period. A test origin can legitimately use past observations from the training period, provided those observations had actually arrived. Disjoint targets are the requirement in this design. Disjoint histories would discard information that a real forecaster has.
+	
+	Now suppose the sensor packet stamped 07:55 reaches the operator at 08:03. A retrospective table sorted only by measurement time permits the 08:00 forecast to use it. A replay using receipt times excludes it at 08:00 and permits it at 08:05. The same issue applies to revised traffic counts, incident clearances, weather forecasts replaced by later weather observations, and maps updated after a closure. Snapshots must separate the time of the underlying event from the time its information became available. If receipt times were not recorded, a clearly specified latency assumption permits a sensitivity analysis; it cannot certify the historical online information set.
+	
+	The overlapping issues also explain why error bars cannot be computed by treating all detector--origin--horizon triples as independent observations. For a single corridor one can form paired score differences by contiguous blocks of dates, carrying all detectors and compared forecasts in each block. The block length should account for the forecast overlap and longer traffic cycles; examine sensitivity to that choice. Such uncertainty describes the particular corridor over time under the sampling assumptions. Inference about transfer to another city's network needs held-out cities, not more windows on the same streets.
+	
+	\subsection{Who enters the denominator?}
+	A sensor can record zero vehicles or fail to transmit. In a delivery system a missing demand record is likewise different from an observed absence of orders. Suppose all values in a worked example are genuine measurements. Divide the target entries into a retained set with mean absolute error $m$ and an excluded set with mean absolute error $e$ and frequency $p$, $0<p<1$. Then
+	\begin{equation*}
+		\mathrm{MAE}_{\rm all} = (1-p)m+pe,\qquad
+		\mathrm{MAE}_{\rm all}-m = p(e-m).
+	\end{equation*}
+	This is an identity for the specified collection, not a model of missing data. If each target and prediction lies in $[0,B]$, changing between these masks can change a model's MAE by at most $pB$. No such numerical bound follows without a bound on errors. Unknown true values cannot be scored by substituting zeros.
+	
+	For four measured flow counts $(0,0,10,10)$, forecasts A and B give $(4,4,10,10)$ and $(0,0,12,12)$, respectively. After excluding all zero targets, A wins with MAE $0$ against $2$. With all genuine observations retained, B wins with MAE $1$ against $2$. No parameter, architecture or test date changed. A fair comparison declares which target flag denotes a missing observation, shares the resulting mask across systems, and reports the number of valid targets by horizon and regime. Filling an input to produce a forecast does not manufacture an observed target for the denominator.
+	
+	Even on strictly positive targets, a percentage loss can change the quantity one should predict. If $Y>0$ and $0<\mathbb E[1/Y]<\infty$, define a probability law $Q$ with $dQ/dP_Y = (1/Y)/\mathbb E[1/Y]$, where $P_Y$ is the law of $Y$. Then
+	\begin{equation*}
+		\mathbb E\frac{|Y-a|}{Y} = \mathbb E[1/Y]\;\mathbb E_Q|Y-a|.
+	\end{equation*}
+	Hence the optimal constant forecast for mean absolute percentage error is a median under $Q$; if $\mathbb E[Y]<\infty$, the ordinary MAE minimizers are precisely the medians under $P_Y$ \cite[Eq.~4 and Thm.~5]{tpoint}. For example, a count equals 1 with probability $0.4$ and 10 otherwise. Its ordinary median is 10, but the reweighted mass at 1 is $0.4/(0.4+0.06)>1/2$, so the percentage-optimal point is 1. A change in model rankings across these metrics may therefore reflect different targets of prediction. No choice of percentage scaling deals with a genuinely missing measurement.
+	
+	\subsection{When a dispatch decision needs a distribution}
+	For a central prediction interval $[l,u]$ with nominal coverage $1-\alpha$, $0<\alpha<1$, a score to minimize is
+	\begin{equation*}
+		(u-l)+\frac{2}{\alpha}\big[(l-y)_++(y-u)_+\big],\qquad
+		x_+ = \max(x,0).
+	\end{equation*}
+	The score charges for width and for the distance by which the observation misses the interval; under finite expected loss, the conditional $\alpha/2$ and $1-\alpha/2$ quantiles minimize the expected score \cite[Sec.~6.2, Eq.~43]{tscore}. Coverage alone cannot distinguish useful forecasts from intervals so wide as to be uninformative. For a 90\% interval $[8,12]$ minutes, observing 13 minutes gives score $4+20 = 24$ minutes; $[7,14]$ gives $7$ on that observation. Compare scores over paired cases, and also check coverage separately where a user must act, for example during peaks. A confidence interval for the mean difference in scores concerns uncertainty about comparative performance. It answers a different question from a prediction interval for tomorrow's travel time.
+	
+	Even correct marginal forecasts for every link need not give the right probability of completing a route on time. Consider two consecutive links whose times are each 1 or 3 minutes with equal probability. Suppose that these times are fixed for the trip, the vehicle takes both links, and neither waiting nor rerouting is allowed. If the two links slow together, the total is 2 or 6 with equal probability. If exactly one is slow on every trip, the total is always 4. Each link has the same entire marginal distribution in the two examples, and expected total time is 4 in both. Yet the probability of exceeding five minutes is $1/2$ in the first case and zero in the second. A route-level service promise needs a joint model or directly evaluated route-level forecasts; drawing independently from two calibrated link forecasts makes an additional, testable assumption.
+	
+	A pretrained comparator illustrates the distinction. The original Chronos models tokenize a scaled univariate series and sample future trajectories for that series \cite[Secs.~2--3]{tchronos}. Applying one frozen model per detector is a legitimate baseline for marginal predictions. It does not by itself produce a joint distribution of contemporaneous shocks across detectors. The paper distinguishes datasets used for training and evaluation from datasets reserved for evaluation; its appendix describes a traffic dataset of hourly Bay Area road \emph{occupancy} \cite[Sec.~5.1 and App.~B, Table~3 and Sec.~B.6]{tchronos}. That name alone neither establishes nor rules out overlap with another panel. Before calling a corridor unseen, compare sensor identifiers, variables, raw upstream feeds, date ranges and aggregations against the particular checkpoint's training data. If the inventory is insufficient, the justified description is evaluation with frozen weights and unresolved overlap. Report the context length, number of forecast samples and runtime, and use only observations available at issue time. A pretrained model is then a precisely defined comparator, rather than an implicit upper bound on what local seasonal or graph models can achieve.
+	\section{What a routing model can represent and optimize}
+	\label{sec:routingfound}
+	Consider a planner asked for three different outputs on the same map: the length of the shortest tour, the next customer to visit, and a correction to yesterday's feasible tour. A scalar, a distribution over customers, and a move between tours need different readouts. A graph might contain enough information to determine the first answer while a particular encoder discards it. Conversely, an encoder can distinguish every instance in a test set without supplying any way to find a good tour. The following distinctions matter even on instances small enough to draw by hand.
+	
+	\subsection{A graph on which no additional layer helps}
+	Suppose the model sees an undirected graph with edge attributes $e_{uv}\in\mathbb{R}^{b}$ and node attributes $x_v\in\mathbb{R}^{p}$. Write $h_v^0 = I(x_v)\in\mathbb{R}^{d_0}$, with a shared input map $I$. In layer $k$ a shared map sends a triple $(h_v^{k-1},h_u^{k-1},e_{uv})$ to a message in $\mathbb{R}^{m_k}$. A permutation-invariant aggregation maps the multiset of incoming messages to a vector $a_v^k\in\mathbb{R}^{r_k}$, and a shared update $U_k:\mathbb{R}^{d_{k-1}}\times\mathbb{R}^{r_k}\to\mathbb{R}^{d_k}$ gives $h_v^k = U_k(h_v^{k-1},a_v^k)$. For a graph-level scalar suppose the final readout uses only the multiset of node states. These premises exclude a decoder that consults the original distances or a separate routine that first computes graph connectivity.
+	
+	One can bound what this model distinguishes without knowing a single learned parameter. Give each distinct initial attribute its own color. At each round record a vertex's previous color together with the multiset of pairs consisting of a neighbor's color and the connecting edge attribute. Give identical records the same new color across the two graphs being compared. Equal colors imply equal hidden states: this is true at input, and equal records supply identical multisets of messages to the same update. Induction proves the implication at every layer. If the two multisets of final colors agree, the scalar readouts agree as well. This edge-attributed argument follows directly from the stated maps. For the unweighted case, Xu et al.\ establish the corresponding upper bound by one-dimensional Weisfeiler--Leman color refinement. Their Theorem~3 gives sufficient conditions for matching that test: enough layers, injective neighborhood aggregation and update, and an injective graph readout; the construction of an injective sum representation uses a countable feature alphabet and bounded multiset size \cite[Sec.~4, Lemma~2, Theorem~3 and Lemma~5]{fwl}. A fitted real-valued distance encoder is not proved injective by citing that result.
+	
+	\paragraph{A six-stop delivery example.}
+	In one instance place the six stops at the vertices of a regular hexagon of side one. In another place three stops at the vertices of each of two equilateral triangles of side one, with the two centroids ten units apart. Build the undirected two-nearest-neighbor graph; retain only its edges and their lengths. No vertex has an identifier, coordinates or a positional encoding. The hexagon gives a cycle on six vertices; the second graph gives two disjoint triangles. In both, every vertex sees two neighbors at unit distance. Starting with constant node features, there is exactly one color on all twelve vertices at every depth. An invariant readout of the six node states therefore cannot distinguish these inputs.
+	
+	Now ask for the optimal tour length in the \emph{complete} Euclidean distance matrix. For the hexagon the answer is six: each of six legs costs at least one and the perimeter attains the bound. In the other instance any tour must cross between the triangles at least twice. Each crossing is at least $10-2/\sqrt{3}$, by subtracting both circumradii from the distance between centroids. The optimal length is thus strictly greater than six. This failure belongs to the specified network and its inputs. A component-counting algorithm already distinguishes the sparse graphs; a solver given the full matrix can compare the costs of crossings. If the sparse edges themselves are declared the only legal moves, the second problem is infeasible. These are three different conclusions from one drawing.
+	
+	\subsection{Constructing a tour and improving an incumbent}
+	For a static traveling salesperson problem on a complete cost matrix $d$, fix the first city $s$. Starting at $i$, the current endpoint of a partial tour, choose any unvisited city $j$. Charge $d_{ij}$ and, on the last visit, also charge $d_{js}$. These charges sum to the length of the closed tour. Every tour has an ordering starting at $s$, so the minimum expected cost over all policies equals the optimal tour length on this fixed instance: no distribution over tours beats the shortest one and a deterministic policy can trace it. This statement is about the feasible policies in the mathematical model. It neither specifies how to find the minimizing policy nor asserts that one fitted policy works on every instance.
+	
+	For comparison, Bellman's subset dynamic program discards most of the ordering history \cite[pp.~61--62, Eqs.~(1)--(3)]{bellmandp}. If $S$ contains the visited cities including $s$, and $i\in S$ is the current endpoint, let $V(S,i)$ be minimum remaining cost. Then
+	\begin{equation*}
+		V(S,i) = \min_{j\notin S}\{d_{ij}+V(S\cup\{j\},j)\},
+		\qquad V(\mathcal V,i) = d_{is},
+	\end{equation*}
+	where $\mathcal V$ denotes the full city set. This recursion follows by conditioning on the first choice and optimizing its remaining suffix. There are at most $n2^n$ endpoint--subset pairs and at most $n$ transitions per pair. Filling a full table therefore uses $\mathcal{O}(n^2 2^n)$ arithmetic operations and $\mathcal{O}(n2^n)$ entries, assuming constant-time access to the known matrix. These counts exclude generating the matrix; they do not predict elapsed time. With service windows, two prefixes with the same visited set and endpoint may arrive at different times. A state containing only $(S,i)$ then need not describe the admissible suffixes.
+	
+	An improvement policy starts with a \emph{complete} feasible tour $y_0$. A neighborhood $N(y)$ specifies which feasible tours can be reached in one move. Suppose at most $T$ moves are allowed, a policy can stop at any step, and it returns the best visited cost. Let $B_T(y_0)$ be the tours reachable in at most $T$ moves. The greatest possible improvement is exactly
+	\begin{equation*}
+		C(y_0)-\min_{y\in B_T(y_0)} C(y).
+	\end{equation*}
+	Every visited tour belongs to this set; following a shortest move sequence to a minimizer attains the bound. Restricting the candidates, forbidding temporarily worsening moves, or reducing $T$ can change the attainable set before learning enters. For example, three feasible plans with costs $10,12,8$ and only the moves $10\leftrightarrow12\leftrightarrow8$ admit an improvement of two in two moves, yet a strictly improving search starting at ten cannot move. This constructed neighborhood explains how a policy that occasionally accepts a worse plan can still return a better incumbent.
+	
+	\subsection{Learning from an expert and from route cost}
+	Imitation uses the sequence chosen by a teacher. For a recorded trajectory $\tau^E$ the negative log-likelihood adds $-\log\pi_\theta(a_t^E\mid H_t^E)$ over its decision points, where $H_t^E$ is the teacher's history before choosing. Suppose that $0\le\epsilon\le1$ and that at each of the $T\ge1$ decisions on that trajectory the recorded action has conditional probability at least $1-\epsilon$. The chance of reproducing it by sampling is at least $(1-\epsilon)^T$, by multiplying conditional probabilities. Nothing in this calculation bounds cost after the first disagreement. Conversely, disagreement can be harmless: in symmetric TSP a teacher's tour and its reversal have equal cost, but a single ordering used as a target distinguishes them. Evaluation should score the returned route even when supervised training scores the recorded ordering.
+	
+	A cost-based policy update needs no example labeled as optimal. Fix an instance $x$, a finite horizon, and a finite set of possible histories. Suppose the transitions are deterministic, the allowed support at each history is independent of $\theta$, every allowed action has positive differentiable probability, and $C(\tau)$ has no direct dependence on $\theta$. If $p_\theta(\tau) = \prod_t\pi_\theta(a_t\mid H_t)$, the derivative of the expected cost is
+	\begin{equation*}
+		\nabla_\theta\mathbb E[C] = 
+		\sum_\tau C(\tau)\nabla_\theta p_\theta(\tau) = 
+		\mathbb E\!\left[\sum_t C(\tau)\nabla_\theta\log\pi_\theta(a_t\mid H_t)\right].
+	\end{equation*}
+	This is the finite-trajectory score calculation underlying REINFORCE; Williams's original treatment spells out the conditional independence needed by a baseline \cite[Sec.~4, Theorem~1]{freinf}. At a fixed history the average action score is zero because the derivatives of the action probabilities sum to the derivative of one. Thus a function $b_t(H_t)$ may be subtracted from $C$ in the corresponding term without changing the expectation. A learned baseline used this way is held fixed in the score update; differentiating an auxiliary loss for the baseline is a different operation. Subtracting the cost of the sampled action itself is plainly unsafe: taking $b = C$ makes every update zero regardless of the true gradient.
+	
+	A subtle example arises with multiple sampled constructions. On the same instance let $K\ge2$ trajectories be conditionally independent with costs $C_i$ and scores $S_i = \nabla\log p_{i,\theta}(\tau_i)$. Their starts can differ if they were fixed in advance. Let $\overline C$ be the mean over all $K$ costs and $\overline C_{-i}$ the mean excluding $i$. Pointwise,
+	\begin{equation*}
+		(C_i-\overline C)S_i = \frac{K-1}{K}(C_i-\overline C_{-i})S_i.
+	\end{equation*}
+	Since $\mathbb E[\overline C_{-i}S_i\mid x] = 0$, averaging the right-hand estimator without its prefactor is unbiased for the gradient of the mean cost across starts. Including a sample in its own baseline instead scales the expected update by $(K-1)/K$. This identity is not a variance guarantee or a statement about optimization speed. Selecting the best of $K$ solutions at deployment is different again: it changes the system's returned cost and consumes $K$ construction attempts, even when some computation is shared.
+	
+	\subsection{A feasible-move mask can encode a hard problem}
+	A local test may rule out revisits, excess load or a missed appointment. An \emph{exact completion mask} at a prefix would instead list precisely those next cities from which some complete feasible route exists. To see the distinction, begin with any undirected simple graph on $n\in\mathbb{Z}_{\ge3}$ vertices, one of them designated as depot. On the complete routing graph set $d_{ii} = 0$; for distinct vertices let symmetric travel times be one on original edges and two on nonedges. The triangle inequality holds because any detour through a third vertex costs at least two. Give every customer zero service time and an unrestricted window up to $2n$, start at time zero, and require a single vehicle to return to the depot by time $n$ after visiting every other vertex exactly once.
+	
+	A complete route uses $n$ legs. Since each takes at least one time unit, it meets the return deadline precisely if every leg is an original edge. Feasibility is therefore equivalent to existence of a Hamiltonian cycle in the input graph. An exact completion mask evaluated just once at the depot would decide the latter problem by testing whether its output is empty. The undirected Hamiltonian-cycle decision problem is NP-complete \cite[Main Theorem, problem~10]{fkarp}; the reduction is polynomial in the finite input size. Consequently, a uniform polynomial-time exact mask for \emph{all} such metric instances would imply $\mathrm{P} = \mathrm{NP}$. This says nothing against inexpensive sufficient checks on restricted instances, stronger necessary checks than next-visit legality, or solvers that validate a completed route. Feasible actions can be easy to verify after the fact even when selecting an action with a guaranteed continuation is difficult.
+	
+	\subsection{Symmetries that preserve a decision}
+	A permutation of customer names transports the depot mark, demands, and windows as well as the coordinates. A second transformation acts on the geometry: with $R$ orthogonal, $\lambda>0$ and a fixed translation $b$, replace every position $z_i$ by $z_i' = \lambda Rz_i+b$. On an unrounded Euclidean instance every length is multiplied by $\lambda$. If the constraints are unchanged under this transformation, each feasible tour in the original problem corresponds to one in the transformed problem with cost multiplied by $\lambda$. The \emph{set} of optimal tours thus transports exactly, even when no unique optimum exists. A rescaling need not preserve an appointment at a fixed clock time or an integer-rounded edge length. Even an ordinary reflection need not preserve travel times on a directed physical road network if that network is not transformed with the coordinates.
+	
+	This yields a fair test of augmentation. For each feasible transformation, solve the transformed instance, invert the transformation on the answer, and score the resulting tour on the original instance. For a deterministic, exactly equivariant solver every candidate is the same physical tour. If the identity candidate is included, the minimum cannot exceed the cost of that particular candidate. With a stochastic solver an independent unaugmented run can do better. Count every call. To isolate geometric augmentation from repeated stochastic search, compare with the same number of independent constructions in the original orientation at the same budget. The existence of a symmetry in the problem does not show the network has learned it.
+	
+	\subsection{When increasing instance size changes the question}
+	Unit-square coordinates remove the unit of length, but they do not fix local density. Given one stop at position $z$ in a unit square, scatter the other $n-1$ stops independently and uniformly. Write $D$ for the distance to the nearest other stop. Conditional on $z$,
+	\begin{equation*}
+		\Pr(D>r\mid z) = (1-|B(z,r)\cap[0,1]^2|)^{n-1},
+	\end{equation*}
+	because every other stop must avoid the same disc. At a fixed interior $z$ and fixed $a>0$, taking $r = a/\sqrt n$ gives $(1-\pi a^2/n)^{n-1}\to e^{-\pi a^2}$. Thus even under an unchanged point generator a network trained on raw neighbor distances sees shorter edges at larger $n$. This is a local spacing result for independent planar uniform points, not a theorem about traffic densities, the network's errors or tour optimality. To separate causes, compare performance at fixed $n$ across point distributions and at different $n$ under the same distribution; document whether the physical service area expands or the visit density increases.
+	
+	Capacity changes the scale of a meaningful comparator as well. Take a symmetric metric, depot $0$, $n$ unit-demand customers and vehicle capacity $Q$ dividing $n$, with unrestricted depot trips and no windows. Every trip serving a group $B$ must travel at least twice the distance of its farthest customer from the depot. As $|B|\le Q$, summing over trips gives the lower bound
+	\begin{equation*}
+		L_{\mathrm{rad}} = \frac{2}{Q}\sum_{i = 1}^n d(0,i).
+	\end{equation*}
+	The tour-partitioning method of Haimovich and Rinnooy Kan is a useful classical comparator; Zhao and Xiao give a cycle bound for capacity at least three in Lemma~9 \cite{fitp}. For the divisible case, the reasoning is particularly transparent. The construction starts from \emph{any} customer cycle of length $L$ and splits its cyclic order into blocks of $Q$ consecutive visits, connecting each block to the depot at both ends. Try each of the $Q$ offsets. Every cycle edge is cut in exactly one offset. Every customer is a block start in one offset and a block end in one. The mean constructed length across offsets is therefore $L_{\mathrm{rad}}+(1-1/Q)L$; the best construction costs no more. This argument provides a computable lower bound and an incumbent, without knowing an optimal tour. For $Q = 1$ they coincide; for $Q = n$ the radial term can be loose. A learned method that beats a naive grouping but not the best cyclic split has demonstrated something different from a method that improves on both. Changing fleet limits, customer demands or time windows changes the construction and requires a fresh feasibility argument.
+	
+	\section{Learning to construct a route}
+	\label{sec:route-construction}
+	
+	Consider a van that must visit each of $n$ customers once and return to its starting point. One program moves a closed curve towards the customer locations; another generates a sequence of customer identifiers; a third repeatedly solves the problem of where to go next among the customers still waiting. All can produce the same tour. They need different inputs, incur their computational costs at different times, and fail in different ways. The distinctions matter even before adding vehicle capacity or appointments.
+	
+	\subsection{From a curve in the plane to a distribution over orders}
+	
+	In the elastic net of Durbin and Willshaw, the object being fitted is a ring of points for the current instance. Nearby positions on the ring exert a smoothing force on one another; customer locations attract the ring points, with the attraction becoming more localized as the algorithm proceeds. The order in which the final curve approaches the customers suggests a tour \cite[pp.~689--691, Fig.~1]{aelastic}. The ring is initialized and adjusted anew when the customers change. Contrast the city-by-position activity matrix of Hopfield and Tank \cite[Sec.~III]{hopfield}. A matrix entry represents an assignment, and both the regularity of the assignment and the distance between successive assignments enter an energy. An elastic-net algorithm can evaluate its geometric forces without such a matrix; a matrix of travel costs suffices for the distance term in an assignment energy. Neither procedure, as described, fits a portable forecasting or routing model on a population of previous days.
+	
+	There is a geometric obstruction to replacing an arbitrary travel matrix with two coordinates per stop. Consider a road junction and three cul-de-sacs. Each cul-de-sac is one unit from the junction and two units from either of the others by road. No Euclidean point configuration, even in higher dimension, reproduces all six distances. Indeed, the displacement vectors from the junction would be three unit vectors. Two unit vectors at distance two must be negatives of each other. The first could be opposite to the second and the third only if those two coincided, in contradiction to their prescribed distance. Coordinates of real road junctions certainly exist; it is the representation of \emph{road distance as Euclidean displacement} that fails. A method consuming a cost matrix and a method consuming only coordinates do not necessarily solve the same information problem.
+	
+	A pointer network takes a different view: a customer is a possible symbol in an output sequence. Vinyals, Fortunato and Jaitly \cite[Secs.~2.3, 3.3 and 4.4, Table~2]{aptr} encode the input sequence of coordinates with a recurrent network and use a recurrent decoder to point to input positions. For encoder state $e_j\in\mathbb R^d$, decoder state $s_t\in\mathbb R^d$, matrices $U,V\in\mathbb R^{a\times d}$ and vector $w\in\mathbb R^a$, a score and its interpretation are
+	\begin{equation*}
+		u_{tj} = w^\top\tanh(Ue_j+Vs_t),\qquad
+		p(j\mid s_t,e_1,\ldots,e_n) = \frac{\exp(u_{tj})}{\sum_{k = 1}^n\exp(u_{tk})}.
+	\end{equation*}
+	The output alphabet grows with the instance without requiring $n$ separately learned output classes. It does not follow that the model is insensitive to the order in which customers are listed: a recurrent encoder can give the same customer different contextual states after a permutation. Nor does pointing to a genuine customer ensure that all customers will be visited. The TSP experiment restricted beam search to valid tours; an unconstrained decoder could skip or repeat a city.
+	
+	A route imitation model trained on recorded optimal tours faces a subtle choice of target. Suppose a square has vertices $1,2,3,4$ numbered around its boundary. With start fixed at 1, both $(1,2,3,4)$ and $(1,4,3,2)$ have length 4 on the unit square. If only the first is recorded, predicting 4 at the second position is penalized by ordinary next-token cross-entropy despite permitting an equally short tour. Canonicalizing demonstrations, assigning probability to an equivalence class of tours, and training on realized route length are three different ways to handle this ambiguity. A single canonical convention is easy to audit but can depend on arbitrary identifiers. Training on length scores both orientations correctly, yet supplies no direct target for the second customer. For a one-way street network, reversal may change the cost, so the two demonstrations must not be equated without checking that symmetry.
+	
+	\subsection{What changes with the encoder, and what changes with search?}
+	
+	Kool, van Hoof and Welling use self-attention over customers without input-order positions; the TSP decoder can use the mean embedding, the first customer and the current customer \cite[Secs.~3--4, Eqs.~(2)--(9)]{am}. Under a joint reordering of inputs, embeddings and visited masks, shared projections and attention sums reorder candidate probabilities. This does not make the probability of a coordinate-dependent network invariant to rotating the map, nor does it make a deterministic first-index tie-break equivariant. The static encoder output and its fixed projections can be cached across starts on one instance. Each trajectory still incurs the cost of its state-dependent decoder steps.
+	
+	Kwon et al.'s POMO makes that comparison part of both training and inference \cite[Secs.~3--5.1, Tables~1--2]{apomo}. In a closed TSP tour, any node can be the start of an equally good ordering: cut the cycle immediately before that node. Rather than draw the first node from a learned distribution, one can force several distinct starts and let each trajectory choose its subsequent actions. In training the rollout rewards are centered by the mean over starts for that instance. This is a baseline computed from the sampled trajectories themselves. At inference, the model can take one greedy continuation per start and keep the shortest. Rotations and reflections of the unit square supply a further test-time device: Euclidean lengths survive those transformations even when the model's scores do not. Each extra view requires work, and the extra routes are candidates for the same instance, not independent test cases. In a depot-based delivery problem the corresponding first customer need not be equally useful: the depot is distinguished, and a customer in the interior of every best route need not admit an optimal first visit.
+	
+	The TSP100 columns of POMO Table~2 on 10,000 random test instances separate two questions often hidden in one headline. On its synthetic 100-city test setting, the authors' greedy Attention Model row reports a 3.51\% gap, and a POMO-trained policy with one random start and one greedy trajectory reports 1.07\%. The authors used the same network structure; the training regimes differ, including the number of trajectories per instance. For the POMO-trained model itself, all 100 starts give 0.46\%, and all starts under eight transformations give 0.14\%, with Concorde as the reference. The latter sequence concerns how much search the inference procedure performs. It neither attributes the gain to additional training nor demonstrates that a deployment can afford 800 candidate tours per request. The authors note that some tabled mean lengths were adjusted to a common reference; the printed gaps, rather than differences recomputed from rounded lengths, are used here.
+	
+	For contrast, the Pointer Network trained on 5--20 cities has printed lengths 3.88 on 20 cities and 7.66 on 50 cities, against an optimum of 3.83 in the former case and a heuristic length of 5.79 in the latter \cite[Table~2]{aptr}. The latter value is not a certificate. The input remained a set of uniform points in the unit square; the number of sequential decisions changed. The same architecture trained specifically on 50-city tours from the stronger heuristic gives 6.09 on 50 cities. The ability to emit a sequence of arbitrary length is therefore distinct from evidence of accurate decisions at a new length. These experiments did not put a Pointer Network and POMO through the same training, test sets and compute limits.
+	
+	\subsection{Directed costs: what a coordinate-only model cannot identify}
+	
+	Suppose two days have identical customer coordinates, map features and available identifiers. The only difference is a known directed travel-cost matrix, given to the dispatcher. On day one the cost from each stop to the next clockwise stop is 1 and the reverse costs 2; on day two the directions exchange roles. In the order $A,B,C$ these matrices are
+	\begin{equation*}
+		D = \begin{pmatrix}0&1&2\\2&0&1\\1&2&0\end{pmatrix},
+		\qquad D' = D^\top.
+	\end{equation*}
+	The clockwise tour costs 3 on day one and 6 on day two; the other tour costs 6 and 3. If a constructor never observes the matrix, let $p$ be the probability that its \emph{final selected tour} is clockwise for these common inputs. Its expected costs are $6-3p$ and $3+3p$. At least one is at least $4.5$, whereas a matrix-aware choice costs 3 on each day. Both matrices even satisfy the directed triangle inequality. No amount of training changes this information bound for these inputs. It does not apply to a pipeline that proposes both tours and evaluates them with today's actual costs: its selection step sees information denied to the coordinate-only constructor.
+	
+	MatNet admits the matrix explicitly \cite[Secs.~3--4, Fig.~2, Table~4.1]{amat}. It uses one set of embeddings for the rows (departure roles) and another for the columns (arrival roles). A learned function combines a query--key compatibility with the corresponding entry $D_{ij}$ before attention weights are normalized. The reverse information flow uses the transpose correspondence; it does not identify $D_{ij}$ with $D_{ji}$. In the asymmetric TSP configuration, source embeddings initially vanish while destination embeddings receive distinct one-hot codes sampled without replacement. These are temporary identifiers rather than measured customer attributes. Permuting the customer names while keeping their codes attached to the corresponding nodes is different from randomly reassigning fresh codes. A method that takes repeated draws and selects its best result is using an additional search budget.
+	
+	On 10,000 generated 100-city asymmetric instances of the paper's metric matrix class, MatNet Table~4.1 reports gaps to the CPLEX reference of 3.24\% with one one-hot assignment and 0.93\% across 128 assignments. Each assignment samples 100 tours, one per starting city, and the best tour is retained across the available constructions; LKH3 gives 0.00\% at the printed precision. CPLEX had a ten-second limit and certified optimality on about 96\% of these instances. Consequently the aggregate percentages are gaps to the reported references, not gaps to universally certified optima. The authors excluded program and matrix loading, used GPU inference for MatNet and divided the single-thread heuristic times by eight. The table shows a cost reduction from additional inference in this generated setting. It cannot supply a common-host dispatch latency or establish equality between LKH3 and the optimum instance by instance.
+	
+	\subsection{Learning the remaining problem}
+	
+	There is a sound reason to omit some information even when it is available. Consider a static additive path problem with current node $i$, final destination $d$ and set $U$ of unvisited customers. With costs $c_{ij}$ fixed throughout the trip, the minimum remaining cost satisfies
+	\begin{equation*}
+		F(i,\varnothing;d) = c_{id},\qquad
+		F(i,U;d) = \min_{j\in U}\{c_{ij}+F(j,U\setminus\{j\};d)\}.
+	\end{equation*}
+	Partition the feasible completions according to the next visit $j$: each has first cost $c_{ij}$ and a continuation belonging to the indicated smaller problem. This proves the recursion without a learned parameter. Two prefixes with the same $i,U,d$ and costs agree on every continuation and on the set of minimizing next actions, even if their sunk costs differ. They need not have the same total optimal objective measured from the initial depot.
+	
+	BQ-NCO uses precisely this kind of remaining path as the input to a learned policy \cite[Secs.~3--4 and 6, Fig.~2]{abq}. Instead of retaining embeddings for the entire original trip, its Euclidean path-TSP model tags the origin and destination, represents the remaining coordinates, and recomputes the next choice. For training, an optimal subpath between fixed endpoints is a valid expert demonstration on its customer subset: replacing it by a better ordering of exactly the same vertices would improve the original tour. This replacement argument requires an additive objective and preservation of the feasibility of the surrounding path. It need not hold when rearranging appointments changes arrival times further downstream. The study uses Concorde solutions for TSP training and heuristic LKH solutions for CVRP; the latter do not become optimal labels by being used for imitation.
+	
+	The efficiency trade-off concerns the entire route. For $n$ customers, fixed hidden width and depth, dense self-attention at the start computes a quadratic number of pair scores. A cached encoder followed by a single query over the remaining customers at each visit computes another $\mathcal{O}(n^2)$ scores for one trajectory. With $K$ trajectories that genuinely share the encoding the bound is $\mathcal{O}(n^2 + Kn^2) = \mathcal{O}((K + 1)n^2)$; separately re-encoding $A$ transformed copies incurs $A$ encoder passes. A fresh unrestricted dense attention block at every visit instead computes on the order of $\sum_{i = 1}^n i^2 = n(n + 1)(2n + 1)/6 = \Theta(n^3)$ pair scores for a full trajectory. These counts concern attention interactions, with projections, hidden widths and depth fixed. They are neither claims of cubic memory nor measurements of seconds. Reusing each layer's storage allows the quadratic score matrix of the largest step to suffice for sequential inference; batching many starts or retaining activations for training changes peak memory. Actual implementations can differ materially: BQ-NCO reports normally restricting test subgraphs to the 250 nearest neighbors of the origin in this configuration. Constructing that shortlist, handling the endpoints and searching beams still have a cost. The restriction also changes which customers can be considered at a given step.
+	
+	A useful test gives a constructor two legal prefixes with identical remaining customers, costs, current endpoint and return destination but different histories. Keep city labels and all other information fixed. For static TSP, force each prefix and compare its next-action law using the same fresh randomization law in both replays. A difference reveals dependence on the prefix beyond the residual problem, but may simply select between optimal continuations. Two independent draws from the same fair two-action law disagree half the time. A shared seed tests the implementation at that seed: reversing the assignment of a fair random bit to two actions changes the coupled outputs but leaves their laws identical. For a deterministic constructor fix the tie rule and compare the actions directly. With appointment windows, vary the arrival time: the same map can now admit different suffixes. To represent the complete residual problem, retain every time distinction that affects feasible continuations or costs; the clock need not be a separate input.
+	
+	\section{From edge scores to complete routes}
+	\label{sec:edgepriors}
+	
+	Suppose a carrier can afford to investigate fifty of several thousand possible customer-to-customer arcs. A network might tell it which fifty to inspect first, forbid all the other arcs, or propose a complete route constructed from the fifty. These instructions have different consequences, even when the numbers printed by the network are identical. A useful way to read an edge-based solver is to trace four objects: the graph on which information moves, the edges that receive scores, the moves available to the search, and the completed route evaluated on the original instance. Those four sets of edges need not coincide. A search can introduce a low-scoring edge during repair; conversely, an implementation can forbid an edge simply because no number was stored for it.
+	
+	\subsection{What an edge classifier actually learns}
+	
+	Consider the symmetric travelling salesperson problem on $n\in\mathbb{Z}_{\ge3}$ sites. Let $E$ contain one unordered pair for each possible leg. Conditional on instance $I$, let $Y_e = 1$ when edge $e$ is present in a tour supplied by a label generator. If several tours are equally short, the generator's tie rule can change $Y$ without changing the problem. If it is a heuristic, its selected edges are evidence about that heuristic. Neither target is the probability that an arbitrary feasible tour needs the edge.
+	
+	Joshi, Laurent and Bresson train a residual gated graph network for Euclidean tours \cite[Secs.~4--6]{hjoshi}. The inputs include coordinates at vertices and both distance and a nearest-neighbour relation at edges. The label is a tour adjacency matrix obtained from Concorde. To see why the edge states matter, take node states $h_i\in\mathbb{R}^d$ and edge states $e_{ij}\in\mathbb{R}^d$ at one layer. In the model, a coordinate of the incoming message $W h_j$ is multiplied by the corresponding sigmoid gate derived from $e_{ij}$, normalized across the neighbours of $i$. The node receives the sum of these gated messages. The edge update, in turn, depends on the old edge and on separately transformed endpoints; the next gate can thus react to what each endpoint has heard. After the last layer a classifier reads each edge state. Its two softmax classes are presence and absence of that edge, not alternative next customers in a partial tour. An undirected distance matrix does not by itself force two directional logits of an implementation to agree.
+	
+	There is a second reason to distinguish a heatmap from a probability distribution over tours. At fixed information let $p = \Pr(Y_e = 1\mid I)$; suppose a classifier has no restriction on its output $u\in(0,1)$. With positive weights $w_1,w_0$ on present and absent edges, respectively, its conditional risk is
+	\begin{equation*}
+		-w_1p\log u-w_0(1-p)\log(1-u).
+	\end{equation*}
+	For $0<p<1$, differentiation gives the unique minimizer
+	$u^* = w_1p/[w_1p+w_0(1-p)]$. For $p = 0$ the infimum is zero as $u\downarrow0$; for $p = 1$ it is zero as $u\uparrow1$. Neither infimum is attained on $(0,1)$. Extending the conditional risk to $[0,1]$ by its one-sided limits gives the corresponding endpoint minimizers. Weighting rare positives can be useful for ranking, but unless the weights agree it changes the odds by the factor $w_1/w_0$. Even exact minimization of the weighted edge loss used in this family does not in general yield calibrated tour-edge marginals. Multiplying its scores along a prefix is a search heuristic. The probability chain rule would instead require conditional probabilities given the entire prefix.
+	
+	\subsection{When does thresholding a heatmap preserve a route?}
+	\label{sec:edge-cut-certificates}
+	Imagine two delivery districts joined by several possible roads. Every round trip that serves both districts must cross the boundary going out and coming back. Those two necessary crossings can be spread across many different roads in the training tours. The highest-scoring road across the boundary can therefore have a small score even when there is no uncertainty at all about the need to cross. The number of possible crossing roads determines precisely how small it can be.
+	
+	\begin{definition}[Tour marginals and retained edges]\label{def:tour-cut}
+		Fix one instance on a complete, simple, undirected graph $K_n = (V,E)$, $n\in\mathbb{Z}_{\ge3}$. Give its Hamiltonian cycles any probability distribution, and let $T$ be a cycle drawn from this distribution. Its edge marginals are $p_e = \Pr(e\in T)$. For a nonempty proper subset $S\subset V$, the cut $\delta(S)$ consists of edges with exactly one endpoint in $S$. At level $t$, the retained graph $G_t$ has vertex set $V$ and edge set $\{e:p_e\ge t\}$; edges exactly at the cutoff are retained.
+	\end{definition}
+	
+	The vector $p$ is a convex combination of tour incidence vectors. It is not a list of independent choices; selecting edges independently from these probabilities need not produce a single tour. In particular, the degree equalities and subtour inequalities of the symmetric TSP \cite[Sec.~1, Eqs.~(1.4)--(1.5)]{cutapp} apply to $p$ by taking expectations. They are necessary conditions; the following argument does not need them to characterize all possible marginal vectors.
+	
+	\begin{theorem}[Sharp cutoff for connectivity]\label{thm:marginal-cut}
+		For a cut with $a = |S|$ and $b = n-a$,
+		\begin{equation*}
+			\sum_{e\in\delta(S)}p_e\ge2,\qquad
+			\max_{e\in\delta(S)}p_e\ge\frac{2}{ab}.
+		\end{equation*}
+		The second bound is attained for every such pair $(a,b)$. The largest universal inclusive threshold guaranteeing that $G_t$ is connected is
+		\begin{equation*}
+			t_n = \frac{2}{\lfloor n^2/4\rfloor}.
+		\end{equation*}
+		Keeping only edges with $p_e>t_n$ does not give this guarantee.
+	\end{theorem}
+	\begin{proof}
+		A single cycle enters each side of a nontrivial cut and leaves it; its crossing count is positive and even. Averaging shows that the sum of the $ab$ crossing marginals is at least two. Their maximum is at least their average. At a single vertex the sum is exactly two, since both incident tour edges count. Because $ab\le\lfloor n^2/4\rfloor$, each nontrivial cut has at least one edge in $G_{t_n}$. A disconnected graph would have a component with no retained edge across its cut.
+		
+		For sharpness, use the uniform distribution on tours that cross the chosen cut exactly twice. This set is nonempty: put all vertices of $S$ consecutively on a cycle, followed by all vertices outside $S$. Permutations within each side preserve the distribution and act transitively on its crossing edges. All $ab$ marginals are therefore equal, and their sum is two. For a balanced cut (side sizes differing by at most one) each is exactly $t_n$. Raising the cutoff by any positive amount, or excluding ties at $t_n$, deletes the whole cut.
+	\end{proof}
+	
+	On the six-site map of Figure~\ref{fig:cut}, put three customers in each district and use that two-crossing distribution. Each trip uses two of the three internal edges in each district; symmetry gives marginal $2/3$ for each internal edge and $2/9$ for each crossing. At threshold $1/2$ every vertex retains two incident edges, but they form two disconnected triangles. No beam, however wide, can complete a tour while remaining on those six edges. The degree check passes; the cut check detects the failure.
+	
+	\begin{theorem}[A certificate for retaining a complete tour]\label{thm:discarded-tour-mass}
+		Let $H\subseteq E$ be any retained edge set and write $r = \sum_{e\notin H}p_e$. Then $\Pr(T\subseteq H)\ge \max(0,1-r)$. For $n\in\mathbb{Z}_{\ge4}$ the probability bound is attained at every $r\in[0,1]$. In particular, $r < 1$ guarantees that $H$ contains a tour of positive probability under the specified distribution. The strict inequality cannot be replaced by $r\le1$, even if $H$ is connected.
+	\end{theorem}
+	\begin{proof}
+		The number $N\coloneqq|T\setminus H|$ of excluded edges used by a sampled tour has expectation $r$. Since $\mathbf 1_{\{N\ge1\}}\le N$, the probability of missing at least one necessary edge of this tour is at most $r$. This is the first-order union bound and uses no independence assumption. For any prescribed $r\in[0,1]$ on $K_n$, $n\in\mathbb{Z}_{\ge4}$, discard just one edge. Put probabilities $r$ and $1-r$ on two tours, respectively containing and avoiding that edge. The survival probability is exactly $1-r$.
+		
+		For the boundary case, split eight sites into two districts of four and pick one designated site in each. In each district form a path starting at its designated site and visiting the three other sites in an independently uniform random order. Join the two starts by a fixed edge and join the two path ends by another edge, closing a single tour. The fixed crossing has probability one. Each of the nine possible end-to-end crossings has probability $1/9$, and the other crossings have probability zero. Within either district, an edge from the start to a specified other site has probability $1/3$; a pair among the other three is consecutive in a uniform order with probability $2/3$. Consequently at the inclusive threshold $t_8 = 1/8$, each district is a clique but the fixed edge is their only bridge. A Hamiltonian cycle would need at least two crossings. Exactly one edge of each sampled tour was discarded, so $r = 9(1/9) = 1$ and the probability of retaining a tour is zero.
+	\end{proof}
+	
+	Connectivity alone can leave no Hamiltonian cycle. The mass test $r<1$ certifies a surviving tour of positive probability. More sharply, if $q = \Pr(T\text{ is optimal})$ for this instance and objective, at most $r$ of that probability can be lost: $\Pr(T\subseteq H,\ T\text{ is optimal})\ge\max(0,q-r)$. Thus $q>r$ suffices for an optimal tour to survive, even when $q<1$. This is not necessary, and says nothing about whether a time-limited decoder finds the tour. Applying the test requires true per-instance marginals or upper bounds on discarded-edge probabilities; for the optimality extension one also needs $q$ or a lower bound. With statistical bounds the conclusion holds on their joint coverage event. If $H$ is chosen using the same estimates, simultaneous bounds on all edges suffice; separate edgewise confidence levels or calibration across instances do not give this guarantee. The companion programs \texttt{cut\_marginals.py} and \texttt{decision\_boundaries.py} enumerate the cut examples and an optimal-tour survival example, respectively.
+	
+	\begin{figure}[htbp]\centering
+		\begin{tikzpicture}[x = 1cm,y = 1cm,every node/.style = {font = \small},pt/.style = {circle,draw = ink,fill = white,inner sep = 1.5pt,minimum size = 5mm}]
+			\foreach \prefix/\off in {a/0,b/6}{\begin{scope}[xshift = \off cm]
+					\foreach \j/\x/\y in {1/0/0,2/0/1.1,3/1.15/.55,4/2.15/.55,5/3.3/1.1,6/3.3/0}{\coordinate (\prefix\j) at (\x,\y);}\end{scope}}
+			\draw[thick,ink] (a1)--(a2)--(a3) (a5)--(a4)--(a6);
+			\draw[thick,dashed,ink] (a3)--(a5) (a6)--(a1);
+			\draw[thick,ink] (b1)--(b2)--(b3)--cycle (b4)--(b5)--(b6)--cycle;
+			\foreach \prefix in {a,b}{\foreach \j in {1,...,6}{\node[pt] at (\prefix\j){\j};}}
+			\node at (1.65,-.54){One valid tour};\node at (7.65,-.54){Edges with marginal $\ge 1/2$};
+		\end{tikzpicture}
+		\caption{Both graphs have degree two at every site. The route at left crosses the cut twice (dashed); thresholding the marginals removes every crossing at right.}\label{fig:cut}
+	\end{figure}
+	
+	\subsection{Where decoding and transfer enter the evidence}
+	
+	Joshi et al. compare three ways to use a score matrix. Greedy construction picks a high-scoring unvisited neighbour. Beam search keeps several promising prefixes according to the product of their edge scores. A third rule searches the beam but selects the shortest completed tour, using distances rather than the model score for the final choice. On their 10,000 uniform unit-square instances of size 100, the reported gaps to Concorde were $8.38\%$, $2.11\%$ and $1.39\%$ respectively; the last two used width 1,280. The respective times were 6, 10 and 40 minutes for the test set, with two GPUs for the 100-city evaluation \cite[Table~1 and Secs.~5--6]{hjoshi}. These are the authors' evaluations. The last change compares how candidates are selected, not whether supervised edge labels were useful in the first place.
+	
+	Keeping the test size and standard beam decoder fixed reveals a different limitation. The 100-city model's reported gap was $2.11\%$ on 100 cities; the 20-city model's gap on those same-size test problems was $69.95\%$ \cite[Table~2]{hjoshi}. A network can accept a different number of inputs while failing badly at the task. Variable input shape is an interface property, not a transfer result. The comparison does not identify whether changes in local geometry, graph density, learned parameters or some combination account for the failure.
+	
+	Time windows introduce another distinction. In Dornemann's static capacitated problem, vertex features include coordinates, both time-window bounds and normalized demand. The classifier learns directed membership in routes generated by one LKH3 run per training instance. During beam construction a customer can be reached directly or via the depot, with different capacity and time implications. Returning a completed candidate of shortest distance differs from returning the candidate of highest score \cite[Secs.~3.1--3.3 and 4.1--4.3]{hdorn}. On the generated 100-customer panel (1,000 instances), the width-10,000 shortest-candidate variant reports mean cost $16.6409$ and mean time $803.56$ seconds per instance; OR-Tools guided local search reports $15.6002$ in $30.00$ seconds, and one-run LKH3 reports $15.0826$ in $19.69$ seconds (Table~3). LKH3 is a feasible heuristic reference, not a proof of optimality. The methods did not share identical hardware or stopping rules, and these means contain no paired uncertainty. The relevant conclusion is modest: the stronger beam selection rule did not erase the advantage in reported mean cost of the two classical procedures on this panel. Without the returned routes and per-case statuses, the table cannot establish how often a dispatch service would issue a valid instruction by a deadline.
+	
+	\subsection{Denoising a graph and searching a colony}
+	
+	A single network evaluation is not a defining property of an edge-based solver. In the discrete form of DIFUSCO, the training target is a binary vector over candidate edges. At diffusion step $t$, each bit is flipped with probability $\beta_t$ in the forward corruption. A graph network conditions on the corrupted edge values, geometry and the step index to predict clean edge labels; reverse updates use those predictions to obtain a less corrupted state. Endpoint states, old edge features and an embedding of the step enter the edge update. A reverse trajectory can therefore use different edge scores at successive noise levels without selecting the next customer at any of them. Changing the diffusion seed can change the final heatmap \cite[Secs.~3.1--3.5]{hdif}.
+	
+	The conversion from that heatmap to a tour uses problem-specific knowledge. For distinct Euclidean coordinates $x_i$, one published decoder prioritizes $(H_{ij}+H_{ji})/\lVert x_i-x_j\rVert_2$, adds edges subject to conflicts, and can refine the resulting tour by 2-opt. A two-edge exchange removes two tour edges and reconnects the two paths in the other cyclic order. Reversing an internal path preserves its cost whenever the reversed edges are allowed and have the same costs; the triangle inequality is unnecessary. On a directed network that argument fails; with appointments even a distance-reducing exchange may make later visits infeasible. Thus a decoding gain measured on the symmetric TSP cannot simply be carried over to scheduled deliveries.
+	
+	On the authors' TSP-1000 panel, DIFUSCO's single-heatmap greedy row gives a $13.06\%$ gap; adding 2-opt gives $1.90\%$, an 11.16 percentage point difference between reported summaries \cite[Table~2]{hdif}. At that size the reference is Concorde; the large training instances were labelled by LKH-3. The same table's 10,000-city reference is LKH-3 rather than Concorde. A small gap to that reference has a different meaning. Removing 2-opt is informative about the decoder, but the stripped system should not represent the full method in a deployment comparison. Equally, without an unlearned score followed by the identical decoder, the improvement cannot be credited solely to the denoiser.
+	
+	DeepACO places the learned scores at another point in the calculation. Let $A(s)$ be the allowed extensions of a partial solution, $i$ the current site, $\eta_{ij}>0$ the learned desirability, and $\tau_{ij}>0$ the current pheromone. The ant chooses $j\in A(s)$ with probability proportional to $\tau_{ij}^{\alpha}\eta_{ij}^{\beta}$. The desirability learned across instances can remain fixed for the current instance while the search updates pheromone from solutions found by its own ants. Ye et al. train using costs of constructed and, in their refinement variant, locally improved solutions \cite[Secs.~3--4, Eqns.~1, 4--5]{haco}. An unusually short edge might receive high desirability from the outset; an edge repeatedly appearing in good complete routes can subsequently acquire a larger pheromone weight. A classical inverse-distance desirability in the same colony specifically tests the value of replacing the initial heuristic. Comparing that colony against a differently configured routing solver asks about both construction and search.
+	
+	\subsection{When can more search recover a poor prior?}
+	
+	For a constructive solver, let $E'$ be the set of permitted transitions, including the closing edge to the depot. The minimum over tours in $E'$ is at least the unrestricted minimum, with the minimum over an empty set taken as $+\infty$. For four points at the corners of a unit square, there are only three undirected Hamiltonian cycles. One uses all four sides and costs $4$; each other uses both diagonals and two sides and costs $2+2\sqrt{2}$. Forbid one perimeter edge: one alternative cycle remains, and no budget can bring its cost below $2+2\sqrt{2}$. A score that merely ranks that edge last leaves the optimum available to an exhaustive search. Let $p>0$ be the total probability that one draw returns any optimal tour. Across $m$ independent draws from this same distribution the probability of missing all optima is $(1-p)^m$. Neither positivity nor independence supplies a useful time guarantee without a lower bound on $p$ and a cost per draw. A local search that can retain edges from its initial tour, or add an otherwise forbidden edge during repair, need not obey the restricted-construction bound. Which operations can create an edge is a property of the executable solver.
+	
+	There is an empirical reason to make this distinction. Xia et al. tested a distance-only score proportional to $\exp(-d_{ij}/T)$, with temperature tuned on generated training instances. On TSP-1000 with their default tree-search configuration, the reported gaps for this score and the UTSP learned heatmap were $2.20\%$ and $4.40\%$; with the alternative search settings in their Table~3 they were $1.73\%$ and $1.65\%$ respectively \cite[Sec.~6, Tables~1 and 3]{hxia}. Read the comparisons within each table: Table~3 marks default LKH-3 as its reference. Min's comment observes that the cost of transferring stored heatmaps and the hardware used to generate them were not treated alike throughout the comparison \cite[Secs.~2.1--2.2, Table~1]{hmin}. The comment quotes the same Table~3 quality values; it is not a second panel. These results give a good reason to include distance as a control, and a good reason to resist a general verdict about the usefulness of learning a heatmap.
+	
+	A practical experiment would vary the score and the search separately. First freeze the eligible graph, move operator, stopping rule and validator; replace trained scores by uniform and distance-based scores, allowing a documented calibration budget. Then compare the complete systems at matched elapsed-time deadlines. Measure graph construction, weight loading if applicable, every denoising pass, transfers, construction, local search and final validation. A sparse network operating on $m$ stored arcs does not make a pipeline sparse if building its candidates materializes $n^2$ distances. Conversely, packing many tours on a GPU may improve throughput without improving the deadline for one unbatched request. Count invalid routes and nonreturns over all assigned instances. Of the instances on which both systems return a valid route, how often, and by how much, is one route shorter? Reporting that paired answer alongside both return rates preserves the distinction between an accurate edge preference and a useful routing service.
+	
+	\section{When does learning change a routing decision?}
+	
+	A routing instance specifies the customers, the admissible movements, and the cost of a completed plan. In a static capacitated vehicle routing problem (CVRP), all demands and travel costs are known before the first move. Let customer \(i\) require \(q_i>0\), let vehicle capacity be \(Q\), and write \(c_{ij}\) for the cost of travelling from \(i\) to \(j\). With one depot, identical vehicles and no split deliveries, each route starts and ends at the depot, each customer appears once, and the demands on each route sum to at most \(Q\). The usual distance objective sums \(c_{ij}\) over every traversed arc, including the returns to the depot. A limit on the number of vehicles, a charge per vehicle, or service time windows changes the problem. A complete customer graph may encode shortest-path costs on an underlying road network; a direct edge in the customer graph need not represent a single road.
+	
+	\subsection{Constructing a route and testing its feasibility}\label{sec:maskexample}
+	
+	Kool, van Hoof and Welling encode customers with multihead attention and construct routes one visit at a time \cite[Secs.~3--4 and App.~C.2]{am}. In their CVRP model the depot has a separate input map; an ordinary customer's input includes coordinates and normalized demand. The decoder uses a pooled instance representation, the embedding of the current location, and the remaining capacity. If \(A_t\) is the allowed action set and \(s_{tj}\) the learned score of candidate \(j\), the next visit has probability
+	\begin{equation*}
+		p_t(j) = \frac{\exp(s_{tj})}{\sum_{k\in A_t}\exp(s_{tk})},
+		\qquad j\in A_t ,
+	\end{equation*}
+	and zero probability outside \(A_t\), provided \(A_t\ne\varnothing\). The network learns the scores; the programmer supplies the rule excluding served customers and demands exceeding residual capacity. Before termination the depot is also masked at the first step and immediately after a depot visit. A permitted return replenishes capacity. Training uses the cost of a sampled route and a greedy rollout baseline. At evaluation, following the largest score once and sampling many routes to retain the cheapest are different computational budgets, even for identical weights.
+	
+	The meaning of the mask depends on the constraints. With unrestricted depot trips, a complete travel graph, no time limits, and \(q_i\le Q\), any remaining customer can be served on a separate trip. That argument fails as soon as appointments are binding. Consider a depot at 0 and two customers at 1 and 2 on a line. Travel time equals distance, departure is at time zero, service is instantaneous, and the respective latest arrival times are 1.5 and 10. One vehicle makes one trip; both customers fit on board and the depot return is due by time 10. Choosing customer 2 first passes its own time-window test and leaves time to return directly. Yet customer 1 cannot subsequently be reached before time 3. Serving 1 then 2 gives arrival times 1 and 2 and a depot return at 4. A mask checking only the next visit is therefore no certificate that the partial route can be completed. A validator should replay the final customer sequence, not infer feasibility from the decoder's probabilities.
+	
+	\subsection{A classical decoder for a learned customer ordering}
+	A fair comparison begins by understanding what the classical solver can do even when it has no learned parameters. In hybrid genetic search for CVRP, a customer permutation can omit the depot visits entirely. Ordered crossover proposes a permutation; a split algorithm inserts trip boundaries, followed by local search. Vidal's implementation also maintains feasible and infeasible subpopulations, penalizing excess load during the search \cite[Sec.~2, Fig.~1]{hgsvidal}. The existence of infeasible intermediate states does not authorize an infeasible dispatch. Conversely, evaluating this solver without its split and neighborhood search would answer a question about an ablation, not its service quality.
+	
+	For a fixed order $v_1,\ldots,v_n$, deterministic demands, unrestricted identical vehicles and a single depot $0$, let $R(i,j)$ be the cost of the trip $0,v_{i+1},\ldots,v_j,0$ when the total demand does not exceed $Q$, and $+\infty$ otherwise. A shortest path in the acyclic graph on prefixes $0,1,\ldots,n$ gives
+	\begin{equation*}
+		F(0) = 0,\qquad F(j) = \min_{i\in[j - 1]_0}\{F(i) + R(i,j)\}.
+	\end{equation*}
+	Cutting an optimal partition immediately before its last trip proves the recurrence. Prefix sums of demand and consecutive arc costs let a direct implementation evaluate each candidate split in constant time after preprocessing, for $\mathcal{O}(n^2)$ time and $\mathcal{O}(n)$ working storage if segment costs are computed on demand. This is a bound for this transparent recurrence; the HGS paper uses a faster specialized split. A fleet cap can require a route-count state. Service windows or time-dependent travel require a feasibility calculation for each segment and invalidate the stated constant-time test unless further structure is supplied.
+	
+	For a small metric example, place depot 0 and three customers at coordinates $1,4,5$ on a line with order $(1,4,5)$, unit demands and $Q = 2$. Cutting after the first customer costs $2+10 = 12$; cutting after the second costs $8+10 = 18$. Three separate routes cost $2+8+10 = 20$, and one route violates capacity. Even in this small order, filling the first vehicle before closing its trip gives the wrong split. A network that predicts only an ordering can obtain the better value with no improvement in its predicted order, simply because the decoder performs this calculation. To assess learned ordering, compare orders under the same splitter; to assess that splitter, compare cuts for the same orders.
+	
+	\subsection{Repairing an incumbent versus beating a competing solver}
+	
+	Large neighborhood search begins with a route plan, removes part of it, and attempts a cheaper completion. In the neural version of Hottung and Tierney \cite[Secs.~3 and 4.2.1, Table~2]{nlns}, an attention model trained by a policy gradient repairs the disrupted solution. The destruction rule and surrounding search remain algorithmic. This creates a useful comparison: keep the same search framework and substitute a handcrafted repair rule. A second comparison asks whether the entire neural system is competitive with an independently designed classical solver.
+	
+	The authors generated 17 groups of 20 CVRP instances with nearest-integer edge costs. Four repair operators were trained per group on separate instances drawn from its distribution. Each method was run three times per test instance. In all 17 groups, neural repair produced a lower mean cost than the tested handcrafted repair. In all 17 groups, the classical unified hybrid genetic search (UHGS) achieved a lower mean cost than neural large neighborhood search. On the first group, with 100 customers, the three means were \(30{,}414.0\) for handcrafted repair, \(30{,}243.3\) for neural repair and \(30{,}146.4\) for UHGS. On that group, the repair substitution saves 170.7 distance units on average; UHGS saves a further 96.9 relative to neural repair. These are differences between printed means. Replacing the repair rule improved the host solver in these tests. Choosing between complete solvers is a separate decision; neither comparison equalized the total cost of training and search. Group means do not imply per-instance dominance, and training separately for each group does not demonstrate transfer to an unfamiliar demand or customer distribution.
+	
+	\subsection{Learning which partial routes to retain}
+	
+	Deep policy dynamic programming (DPDP) gives the network a different job \cite[Secs.~3 and 4.3, Table~3]{dpdp}. On the time-window task a graph neural network uses coordinates and windows to score directed edges once per instance. Its labels come from example routes generated by a large-beam heuristic, not necessarily certified optima. Dynamic programming then assembles partial routes, compares states and retains at most a specified beam width per step. Edge scores can influence the order of retention; thresholding them can remove transitions altogether. If the surviving graph excludes an edge used by every optimal tour, increasing the beam width alone cannot recover an optimal tour. Conversely, finite beam width can discard the best completion even when every necessary edge is available.
+	
+	Consider the 100-node travelling salesperson problem with hard time windows: travel time equals distance, waiting is allowed, and the objective counts distance. On the 100 small-window test instances, the authors report that dynamic programming without a learned policy found an optimal tour for each instance with a beam of about ten. Crucially, the search discarded moves that would leave another customer unreachable before its deadline. When the authors instead checked only the next visit, their exploratory cost-guided search could end without a route \cite[App.~1.2]{dpdp}. One-run LKH failed on one of the 100 small-window instances (Table~3). A failure to return a route is a separate outcome from the cost of a returned tour.
+	
+	On a different panel of 10,000 large-window instances, the hybrid with beam width 10,000 reported mean cost \(2431.143\), versus \(2431.404\) for one run of the Lin--Kernighan--Helsgaun heuristic (LKH) per instance. Table~3 of the published paper (p.~201) and \href{https://arxiv.org/pdf/2102.11756v2}{arXiv v2} both give 10 minutes for heatmaps plus 8 minutes 7 seconds for search, versus 34 hours 58 minutes for LKH. The negative gaps use the 30-run general variable neighborhood search result as reference, not a certified optimum. The table leaves the large-window failure cells blank. These CPU/GPU batch totals after training do not measure single-request latency on common hardware. The generators differed in both window width and how waiting affected subsequent windows, so window width is not an isolated intervention.
+	
+	\subsection{Changing the search without changing the tour objective}
+	NeuroLKH supplies an instructive algebraic contrast \cite[Secs.~3--4 and 5.2]{neurolkh}. In the symmetric travelling salesperson problem, its sparse graph network operates on directed nearest-neighbor candidates built from the coordinates, scores possible edges and supplies vertex penalties $\pi_i$ for the Lin--Kernighan--Helsgaun local search. Held and Karp introduced vertex potentials $d_{ij}\mapsto d_{ij}+\pi_i+\pi_j$ to change the costs of 1-trees while preserving the ranking of tours \cite{heldkarppot}. NeuroLKH learns the penalties; the invariance follows from the degree constraint. For a Hamiltonian cycle $T$ on a fixed vertex set $V$, however,
+	\begin{equation*}
+		\sum_{\{i,j\}\in T}(d_{ij}+\pi_i+\pi_j)
+		 = \sum_{\{i,j\}\in T}d_{ij}+2\sum_{i\in V}\pi_i .
+	\end{equation*}
+	Every vertex has degree two, so the change is constant over complete tours. The penalties can guide the search without changing which tour is optimal. This is a property of the degree constraint, not a general license to change travel costs. With $k$ depot-to-depot routes, the depot contributes $2k\pi_0$; if $k$ varies and $\pi_0\ne0$, this shift is no longer constant. In their capacity, pickup-and-delivery, and time-window extensions, the authors use the learned edge candidates without that TSP penalty head. A fair test of the candidates would hold their number, solver backend and time allowance fixed while changing their selection rule.
+	
+	\subsection{What does the average gap mean?}
+	
+	For a minimization instance \(i\), let \(r_i>0\) be its reference cost and \(c_i\) the cost returned. The relative gap \(g_i = 100(c_i-r_i)/r_i\) is positive when the returned solution costs more. Unless optimality of \(r_i\) is certified, \(g_i\) is a gap to a reference. Two summaries of a common panel of \(m\) instances are
+	\begin{equation*}
+		G_{\rm inst} = \frac1m\sum_{i = 1}^m g_i,\qquad
+		G_{\rm total} = 100\,\frac{\sum_i(c_i-r_i)}{\sum_i r_i}
+		 = \sum_{i = 1}^m\frac{r_i}{\sum_j r_j}\,g_i .
+	\end{equation*}
+	The first answers how far the method misses the reference on a typical equally weighted instance. The second answers how much total cost it adds relative to the sum of the reference costs; cases with larger reference costs carry greater weight.
+	
+	Wouda, Lan and Kool report both summaries for 100 X-benchmark CVRP instances, with Euclidean edge lengths rounded to the nearest integer and best-known solutions taken from CVRPLIB on 28 February 2023 \cite[Sec.~6.1, Tables~2--3]{pyvrp}. PyVRP~0.5.0 uses ten seeds per instance; the HGS results are taken from earlier work, with runtime allowances adjusted for processor speed. These are not paired same-host runs. PyVRP has the larger mean instance gap than HGS-2012 (\(0.22\%\) versus \(0.21\%\)) and the smaller gap in total cost (\(0.27\%\) versus \(0.28\%\)). HGS-CVRP is lower under both summaries (\(0.11\%\) and \(0.16\%\)). The reversal concerns the first pair, not the best of all three. For a board calculation, take references $(10,100)$ and costs $(10,110)$ for A and $(12,100)$ for B. A has the lower mean instance gap ($5\%$ against $10\%$), whereas B has the lower total excess ($2$ against $10$ for the same reference total of $110$). Where a dispatcher faces a deadline, neither gap alone suffices: a cost average over returned routes can improve simply because a solver fails on hard instances. Report valid returns by deadline over all requests, including timeouts and invalid outputs. Compare costs on explicitly matched returns, alongside both return rates or a prespecified fallback cost for all requests.
+	\section{When does a better forecast change the decision?}
+	\label{sec:decisions}
+	
+	A dispatcher can use a travel-time forecast to choose a route, or a replenishment planner can use a demand forecast to decide which shops to visit. In either case, a forecast earns its operational value through an action. Predicting a delay on an arc that no feasible route uses may improve an error score without affecting a single delivery. Conversely, a small error on a critical connection can make the difference between meeting and missing a time window.
+	
+	\subsection{A calculation for a fixed decision problem}\label{sec:tworoutes}
+	
+	Let \(\mathcal I\) denote the information available at departure. Represent each candidate route by a bounded integer vector of arc counts \(x\in\mathbb Z^m_{\geq0}\); assume there is a fixed finite list and that membership in its nonempty feasible subset is known at departure. Let \(c\) be the vector of integrable random arc costs. If the selected route is \(\mathcal I\)-measurable, then
+	\begin{equation*}
+		\mathbb E[c^\top x\mid\mathcal I]
+		 = \sum_j x_j\,\mathbb E[c_j\mid\mathcal I]
+		 = \mathbb E[c\mid\mathcal I]^\top x.
+	\end{equation*}
+	Thus minimizing the conditional-mean linear form gives a risk-neutral optimal decision. A fixed ordering resolves ties measurably on the finite list. The argument uses the same known feasible set for every cost realization; it cannot justify substituting mean travel times into uncertain service deadlines.
+	
+	Even in this favorable case, the ordering of forecasts by squared error need not agree with the ordering of the routes they select. Consider two feasible routes with realized costs \((10,11)\). Forecast A assigns them costs \((10.6,10.4)\) and selects the second route. Forecast B assigns them costs \((13,14)\) and selects the first. For A the errors are $+0.6,-0.6$, hence MSE $0.36$; for B they are $+3,+3$, hence MSE $9$. These are means over the same two routes, in squared cost units. Relative to the cheaper actual route, the decisions incur excess costs of $11-10 = 1$ and $10-10 = 0$, respectively. The common offset in forecast B is invisible to the choice. The smaller errors of opposite signs in forecast A reverse the decision. This constructed example explains why a paired comparison should report both forecast error and the cost incurred by acting on the forecast.
+	
+	\subsection{How accurate must a forecast be to preserve the route?}
+	\label{sec:costcert}
+	Suppose a planner has selected a route using predicted costs. A rival route costs one unit more. Is a forecast accurate to half a unit good enough? The answer depends on what is forecast: the cost of a whole route or the costs of its arcs. It also depends on whether an error hits one route more than the other. A delay on a road traversed once by every candidate may make all predictions badly wrong without changing a single choice.
+	
+	\begin{definition}[Cost perturbations visible to a decision]\label{def:routeexposure}
+		Let $U\subset\mathbb R^m$ be a finite nonempty set of distinct action vectors, such as arc counts, with nominal cost $g^\top x$. Model admissible cost errors by a linear subspace $W\subseteq\mathbb R^m$ and a norm $\|\cdot\|$ on $W$. For an action difference $d$, define its \emph{exposure} by
+		\begin{equation*}
+			s_W(d) = \max\{h^\top d:h\in W,\ \|h\|\leq1\}.
+		\end{equation*}
+		It measures the largest change in a cost \emph{difference} caused by one unit of error. It is a seminorm on action differences: positive exposure requires that at least one admissible error affect the comparison. For $W = \mathbb R^m$ this is the dual norm. For the full box ($W = \mathbb R^m$, $\|h\|_\infty\leq1$), $s_W(d) = \sum_j|d_j|$. If only coordinates in $J$ can vary independently, the sum runs over $J$ alone.
+	\end{definition}
+	
+	For binary incidence vectors, the last sum counts the coordinates in $J$ on which two alternatives differ. Libura gives the corresponding gap divided by that count, with an additional cap imposed by his domain of weights \cite[Theorem~2, Eq.~(20), p.~205]{libura00}. Here errors may instead lie in any normed linear subspace; no separate sign or domain restriction is imposed on $g+h$. The result below is the distance from a cost vector to the nearest competing half-space boundary.
+	
+	\begin{theorem}[Exact radius of a route decision]\label{thm:routecostradius}
+		Suppose $x_0$ uniquely minimizes $g^\top x$ over $U$. For each rival $x$, set $d_x = x-x_0$ and $\delta_x = g^\top d_x$. Define
+		\begin{equation*}
+			r = \min_{\substack{x\in U\setminus\{x_0\}\\s_W(d_x)>0}}
+			\frac{\delta_x}{s_W(d_x)},\qquad \min\varnothing = +\infty .
+		\end{equation*}
+		Every $h\in W$ with $\|h\|<r$ preserves the unique minimizer. If $r<\infty$, every error of norm \emph{at most} $r$ preserves $x_0$ as a minimizer, but at least one error of norm $r$ makes a rival tie it. For each $\rho>r$ some error of norm $\rho$ makes $x_0$ strictly suboptimal. If $r = \infty$, all admissible errors preserve uniqueness.
+	\end{theorem}
+	\begin{proof}
+		After an error $h$, the cost of rival $x$ minus the cost of $x_0$ is
+		$\delta_x+h^\top d_x\geq\delta_x-\|h\|s_W(d_x)$, since the unit ball is symmetric. Rivals with zero exposure retain their strictly positive nominal gap. For every other rival this inequality gives a strictly positive gap throughout the open ball and a nonnegative gap on its boundary. If the minimum is finite, finiteness of $U$ supplies a rival attaining it. Compactness of the unit ball in the finite-dimensional space $W$ supplies a unit vector $v$ with $v^\top d_x = -s_W(d_x)$. Taking $h = rv$ gives the tie, and taking $h = \rho v$ makes this rival cheaper whenever $\rho>r$.
+	\end{proof}
+	
+	Geometrically, the costs for which $x_0$ is optimal form the intersection of the half-spaces $\{c:c^\top(x-x_0)\geq0\}$ over all rivals. The theorem finds the first wall reached while moving in the affine space $g+W$. The denominator explains why the rival with the smallest nominal gap need not be the first one to displace the incumbent. A fixed tie-breaker determines the selected route on a wall; it cannot establish uniqueness there. With a singleton $U$ there is no wall. If several vectors are tied already, uniqueness fails even at zero. An arbitrarily small admissible perturbation can defeat a selected tied minimizer whenever at least one tied rival has positive exposure. If all tied differences have zero exposure, those ties persist and the positive gaps to the remaining rivals must be analyzed instead. If distinct physical itineraries have the same action vector, their linear costs are always equal; a certificate for the vector is not a certificate for a unique itinerary.
+	
+	\begin{example}[A common trunk and two alternatives]\label{ex:trunk}
+		Take four directed arcs in the order $(O J,J D,J K,K D)$ with nominal costs $g = (5,5,2,4)$. A van travels from $O$ to $D$ either directly from junction $J$, or from $J$ via $K$. The incidence vectors are $x_A = (1,1,0,0)$ and $x_B = (1,0,1,1)$, so the nominal costs are 10 and 11. For independent arc errors in the maximum norm, the relevant difference is $(0,-1,1,1)$: the trunk cancels and $r = 1/3$. The four errors $(0,1/3,-1/3,-1/3)$ produce equal costs of $10+1/3$. When only the trunk cost can change, the exposure is zero and no such reversal is possible. If instead a forecaster prices the two \emph{whole routes} independently, the decision vectors are the two coordinate unit vectors and the radius is $1/2$. Thus a tolerance in cost units needs to specify the object being predicted. The companion program \texttt{lessons/margin\_certificates.py} verifies these boundaries using exact arithmetic.
+	\end{example}
+	
+	\begin{corollary}[A sharp regret bound with search error]\label{cor:decisiondiam}
+		Without requiring a unique nominal optimum, let $c = g+h$ be the cost at execution, with $h\in W$. Suppose a feasible planner output $\hat x$ satisfies $g^\top\hat x\leq\min_{x\in U}g^\top x+\eta$, with $\eta\ge0$. Then, for any true minimizer $x^*$ over the same $U$,
+		\begin{equation*}
+			0\leq c^\top(\hat x-x^*)\leq\eta+\|h\|s_W(\hat x-x^*)
+			\leq\eta+\|h\|\,\max_{x,y\in U}s_W(x-y).
+		\end{equation*}
+	\end{corollary}
+	\begin{proof}
+		In the expansion $c^\top(\hat x-x^*) = g^\top(\hat x-x^*)+h^\top(\hat x-x^*)$, the first term is at most $\eta$ and the second at most $\|h\|s_W(\hat x-x^*)$. Nonnegativity follows from true optimality. The coefficient of the diameter cannot generally be reduced: let $U$ be the two route-choice unit vectors with nominal costs $(M,M)$ and let the tie rule choose the first. Under maximum-norm error $(\epsilon,-\epsilon)$ with $M>\epsilon>0$, its regret is $2\epsilon$, exactly the diameter $2$ times $\epsilon$, even with $\eta = 0$. If a unique nominal optimum is required, take nominal costs $(M,M+\alpha)$ with $0<\alpha<2\epsilon$; the regret becomes $2\epsilon-\alpha$, arbitrarily close to the same bound. With $h = 0$, accepting a route that is exactly $\eta$ above the nominal minimum also shows that the coefficient of $\eta$ cannot be reduced.
+	\end{proof}
+	
+	Both results require feasible alternatives to remain the same. If a search prunes the truly cheapest route, nominal optimization error over the \emph{full} set must account for that exclusion. If predicted travel times determine whether service deadlines can be met, even the comparison set can change. Neither result justifies using a cost-error certificate in place of a physical feasibility check.
+	
+	\subsection{When learning the decision threshold changes the answer}
+	The previous two-route example compares two forecasts on one departure. In a population, a different question arises: can the training objective change the decision when the prediction class is held fixed? Consider four equally likely observable contexts $z = 0,1,2,3$. Serving by route A costs $2+3\mathbf 1\{z = 3\}$; serving by route B costs $2.5$ in every context. Both routes are feasible. The offset of 2 makes costs positive without changing the decision. Suppose the forecasting software can report only an affine value $2+a+bz$ for A, while reporting B exactly. There is no noise, missing information or sampling ambiguity in this example: the class cannot represent the jump at $z = 3$.
+	
+	To find the population least-squares coefficients, subtract the common offset. The response for A is $(0,0,0,3)$, its mean is $3/4$, the mean context is $3/2$, and the covariance divided by the variance is $(9/8)/(5/4) = 9/10$. Hence $a = -3/5$, $b = 9/10$. A different member of the \emph{same} class uses $a = -3/4$, $b = 1/2$. The two rules give the decisions below; the values printed are before restoring the common offset.
+	\begin{center}\begin{tabular}{@{}lrrrr@{}}\toprule
+			Context $z$ &0&1&2&3\\\midrule
+			True cost of A minus 2 &0&0&0&3\\
+			Least-squares forecast minus 2 &$-.60$&$.30$&$1.20$&$2.10$\\
+			Selected route & A&A&B&B\\
+			Alternative forecast minus 2 &$-.75$&$-.25$&$.25$&$.75$\\
+			Selected route & A&A&A&B\\\bottomrule
+	\end{tabular}\end{center}
+	B's threshold in these coordinates is $0.5$. At $z = 2$ least squares loses $0.5$; its expected excess cost is $1/8$ cost unit. The alternative makes no wrong decision. This is an existence result about a misspecified class: there is a better decision rule inside it. It does not assert that any particular surrogate or optimizer finds that rule. Conversely, suppose $c$ has finite second moments, prediction and decision use the same information $\mathcal I$, and the predictor class contains $m = \mathbb E[c\mid\mathcal I]$. The population squared risk of any square-integrable forecast $f$ equals $\mathbb E\|c-m\|_2^2+\mathbb E\|m-f\|_2^2$, since the cross term has conditional mean zero. Thus exact population minimization returns $m$ almost surely. Optimizing its linear form gives a Bayes decision on the known feasible set for the risk-neutral objective above. Finite-sample errors, nonlinear penalties, risk aversion, and uncertain feasibility are separate mechanisms.
+	
+	The second-moment assumption matters. With no informative features, let route A have Pareto cost with tail $\Pr(C_A>t) = t^{-3/2}$ for $t\ge1$ and lower endpoint 1; route B costs 2. Integration of the tail gives $\mathbb E C_A = 3$, but $\mathbb E C_A^2 = \infty$. The mean forecast $(3,2)$ is representable by constants, yet every finite constant forecast has infinite squared risk. That criterion cannot distinguish $(3,2)$ from $(1,2)$, which selects the costlier action in expectation.
+	
+	For a finite nonempty feasible set $U$, let $w^*(d)$ minimize $d^\top w$ with a stated deterministic tie rule. The incurred loss on a realization $c$ is $c^\top w^*(\hat c)-c^\top w^*(c)$. It is constant throughout any region where the predicted optimizer is unchanged and can jump across a decision boundary. Elmachtoub and Grigas give a convex upper bound (SPO+) and a way to train with an optimization oracle \cite[Sec.~3, Prop.~3]{dspo}. Their bound also covers the worst choice among tied predicted optima. In the present notation it is
+	\begin{equation*}
+		L_+(\hat c,c) = \max_{w\in U}(c-2\hat c)^\top w
+		+(2\hat c-c)^\top w^*(c).
+	\end{equation*}
+	It is convex in $\hat c$ because it is a maximum of affine functions. Inserting $w^*(\hat c)$ in the maximum gives realized loss plus
+	$2\hat c^\top(w^*(c)-w^*(\hat c))\ge 0$, proving the bound for the deployed tie rule. To compute a subgradient one may solve at $2\hat c-c$ and take $2[w^*(c)-w^*(2\hat c-c)]$. Calling the optimizer has a cost. Replacing it with a time-limited heuristic changes what is computed; a heuristic return is not automatically a subgradient of this surrogate. No statistical consistency result is needed for the four-context example.
+	
+	In a replenishment study, one can fit the same predictor class with two objectives: forecast error, or the cost induced by a fixed planner. Use the same information, feasible actions, demand realizations, cost coefficients, tie rule and planner budget. Match the tuning allowances and decision-time resources; measure any extra oracle calls required by training. This comparison concerns the learning signal under those controls. A second comparison can give each complete pipeline its own planner and report decision quality against total cost. In either case the decision cost must use the same units and penalty rules for all systems. If a simulator underprices shortages, a lower simulated cost need not improve warehouse service.
+	
+	\subsection{A non-neural demand benchmark}
+	A replenishment study also needs a strong predictor that does not exchange graph messages. A boosted regression-tree model fits an additive function $f_M(x) = f_0(x)+\sum_{m = 1}^M\eta_m T_m(x)$, where, in first-order gradient boosting, the next tree approximates the negative loss gradients at the current fitted values \cite[Algorithm~1]{friedman01}. This describes the generic update, not every detail of a modern tree implementation. A split can distinguish a holiday promotion at a particular store from an ordinary weekday without representing either store as a graph vertex. A lagged-sales feature, however, is available only after those sales have been observed. If a direct forecast is required 28 days ahead, its feature construction must respect that horizon; a recursive scheme must feed back predictions when actual intermediate sales are unavailable.
+	
+	There is a practical reason to include this control. In the M5 Accuracy competition, the first-placed system combined LightGBM models grouped by store, store--category and store--department. It used both nonrecursive and recursive approaches, averaging six predictions for each product--store series. The second-placed entry adjusted tree predictions using a neural model at aggregate levels; an LSTM ensemble placed third \cite{m5accuracy}. These rankings concern the organizers' weighted, scaled sales-forecast error on a fixed retail hierarchy. They say nothing directly about routing cost, and their unequal ensembles and tuning do not isolate the learning algorithm. For an inventory-routing comparison, the useful lesson is to give tree and neural predictors the same sales history, calendar, known prices and stock information, then pass their forecasts to the same replenishment rule. If sales are censored by stockouts, neither predictor's agreement with observed sales alone establishes that it has learned latent demand.
+	
+	\subsection{Replenishment: the planner changes which forecast is useful}
+	
+	Jia, Schrotenboer and Chen \cite[Secs.~3--4.3 and 6 of arXiv v3]{jia} consider a warehouse serving several retailers. At each epoch the planner knows current inventories and earlier demand, chooses deliveries and routes, and only then observes the period's demand. The single-forecast planner uses one demand trajectory. For the quantile model, it stacks the marginal 0.5 forecasts for the retailer--horizon cells; no multivariate median or joint probability of that path is implied. In the shared-plan variant in Table~\ref{tab:planner}, 20 scenarios inform one plan common to all scenarios over the ten-period look-ahead. Only the first period is implemented before replanning. Sharing the whole plan at each solve is a stronger restriction than merely sharing the immediate action.
+	
+	The authors' ten-retailer synthetic experiment illustrates the distinction. For demand with a trend and a ten-period look-ahead, the long short-term memory model (LSTM) and the multi-horizon quantile recurrent model (MQRNN) have mean squared errors of 19 and 20, respectively. Under the single-scenario planner their reported costs are both 1,579 at the precision printed; the corresponding service levels are 66 and 65 percent. Cost is the total modeled holding, backorder and scaled transport cost over 30 periods; service is the fraction of demand met directly across retailers and periods. The displayed results average five synthetic instances. The equal rounded costs do not imply identical deliveries (\cite{jia}, Table~1 of the preprint).
+	
+	The authors also tested two groups of ten nearby retailers selected from held-out retailers, using historical spare-parts orders as a proxy for demand. Table~\ref{tab:planner} extracts two models and two planner settings at look-ahead ten. On both panels LSTM has the lower cost with one trajectory; MQRNN has the lower cost with the shared scenario plan.
+	\par\smallskip\noindent\begin{minipage}{\linewidth}\centering
+		\refstepcounter{table}\label{tab:planner}
+		{\small Table \thetable: Modeled 30-period cost on two historical-demand panels (Jia et al.\ \cite[arXiv v3, Table~3]{jia}).}\par\smallskip
+		{\small\begin{tabular}{@{}lrrrr@{}}\toprule
+				& \multicolumn{2}{c}{Panel 1} & \multicolumn{2}{c}{Panel 2}\\
+				\cmidrule(lr){2-3}\cmidrule(lr){4-5}
+				Planner & LSTM & MQRNN & LSTM & MQRNN \\ \midrule
+				Single forecast & 5,027 & 6,846 & 12,130 & 13,320 \\
+				Multiple scenarios, shared plan & 7,971 & 3,097 & 13,981 & 10,395 \\ \bottomrule
+		\end{tabular}}\par
+	\end{minipage}\par\smallskip
+	\noindent Scenario generation also changed: the LSTM used fitted residual draws around point forecasts, while the MQRNN supplied forecast quantiles. The time limits per mixed-integer solve were 900 seconds for prediction-focused planning and 1,800 seconds for the shared-plan formulation \cite[arXiv v3, Sec.~6.1.3]{jia}. Within each planner row the printed cost is comparable under that protocol. Across rows, both the information supplied to the optimizer and its computational allowance changed. These are modeled holding, backorder and transport costs, not equal-budget architecture effects or observed savings on dispatched trucks.
+	
+	\subsection{Dispatch: which requests were known?}
+	
+	In the EURO Meets NeurIPS vehicle-routing competition \cite{euro}, static instances came from anonymized US grocery-delivery data. For the dynamic task, the environment sampled requests from a static instance and revealed them at hourly epochs. A dispatcher could assign a released request to a feasible route now or postpone it if its time window allowed; requests whose service-start window would become infeasible had to go, and in the final epoch all outstanding requests had to go regardless of remaining slack. The final competition allowed two minutes per dynamic epoch. Vehicles were unlimited. Its objective counted driving duration in seconds; it did not charge separately for vehicle count, service time or waiting time. Anticipating which customers might arrive is a legitimate policy. Supplying the actual unreleased orders to one comparator would give it a different problem.
+	
+	This distinction determines what evidence a university or operator would need before adoption. A simulation on historical locations tests an algorithm under the simulator's arrival process and cost rules. Running a policy alongside dispatchers without executing its decisions can measure receipt time and whether its suggested routes pass a specified validator, but observes no realized savings from its counterfactual routes. A field comparison that acts on the instructions must also track missed deliveries, workload and other costs omitted from the routing objective. Attributing a change in cost to the policy requires a credible counterfactual, for example assignment of comparable dispatch blocks to policies before execution. A favorable forecast score, a lower simulated driving time and a measured reduction in operating expenditure answer three different questions.
+	\section{What archived dispatch and routing decisions establish}
+	\label{sec:reanalysis}
+	The previous sections use algebraic examples and results reported by their authors. A third kind of evidence is a calculation on decisions or scores already saved. It can answer an exact question about a fixed panel without retraining a network. It cannot reconstruct every event during a solver run. This distinction matters both for the public dispatch competition and for a small development pilot.
+	
+	\subsection{A complete system can exchange places with its competitor}
+	Kool et al. define a static all-requests-known track and a dynamic track with releases during the day \cite[Secs.~2--5, Table~1]{euro}. The published final budget for the latter is two minutes per epoch. The operationally sourced static inputs do not turn simulated arrivals into field deployment. The analysis here recalculates differences using the archived 3,000 scores from the \href{https://github.com/ortec/euro-neurips-vrp-2022-quickstart/tree/77a1a24e6b30baf3aab8931c020302c3975ca77e}{organizers' fixed release} (15 systems, two tracks, 100 cases per track), matched by track and instance. The companion contains the numeric score panel and script; no entrant was rerun. The earlier archive distinguishes a validated route from an empty output under the organizers' penalty. We use those statuses as recorded; this particular retabulation is not a second physical route replay.
+	
+	\begin{center}\begin{minipage}{\linewidth}\centering
+			\refstepcounter{table}\label{tab:dispatch}
+			{\small Table \thetable: Paired dispatch results on fixed 100-case panels; lower score is better.}\par\smallskip
+			{\small\begin{tabular}{@{}llrr@{}}\toprule
+					Track & Left versus right & Mean left minus right (s) & Lower / tied / higher\\\midrule
+					Static & OptiML vs.\ Kleopatra & $-11.94$ & 46 / 16 / 38\\
+					Dynamic & OptiML vs.\ Kleopatra & $+10{,}438.53$ & 8 / 0 / 92\\
+					Dynamic & Kleopatra vs.\ greedy & $-50{,}893.41$ & 100 / 0 / 0\\
+					Dynamic & DQN baseline vs.\ greedy & $+5.84$ & 18 / 73 / 9\\\bottomrule
+			\end{tabular}}\par\smallskip
+			{\footnotesize Recalculated from the archived organizer outputs; all displayed pairs have 100 nonempty records.}
+	\end{minipage}\end{center}
+	
+	For example, OptiML's and Kleopatra's static mean driving durations were 157,188.67 and 157,200.61 seconds. In the dynamic track they were 359,270.09 and 348,831.56. The arithmetic in Table~\ref{tab:dispatch} describes the entire fixed panels. In particular the DQN baseline recorded more strict wins than losses against greedy, yet a higher mean cost: counting signs discards magnitude. The teams' complete methods and information problems differ. These paired observations cannot identify the marginal effect of a network, and the same source instances do not constitute 200 independently sampled logistics operations.
+	
+	Nine dynamic records, all from the dynamo submission, were empty. Their official individual score was $10^9$. Its dynamic mean of 90,341,072.98 is accordingly a mean \emph{score}; it would be misleading to call it the mean driving time of 100 completed sets of routes. Among the 91 nonempty returns, mean driving time was $34{,}107{,}298/91\simeq374{,}805.47$ seconds. The archive does not identify timeout, memory exhaustion or another cause for those nine outputs. A publication can report the full penalty-bearing score, fraction of nonempty returns, and conditional cost side by side. Dropping the empty records silently changes the estimand.
+	
+	\subsection{A development diagnostic with an invalid cold-start clock}
+	Consider a narrower decision: should the search use distance or a network to select and order candidates drawn from a common pool? In the archived synthetic CVRP pilot the two arms had the same twenty-neighbor pre-ranking pool at every transformed vertex as a set, the same cap of five selected neighbors, and matched seed and search backend within each comparison. They did \emph{not} merely reorder the same final five: the five-neighbor sets differed at 96 of 131 transformed vertices on the 120-customer input and at 223 of 259 on the 240-customer input. Each size contributed one clustered case from a different parent. Table~\ref{tab:pilot} compares saved feasible route costs at three recorded checkpoints per matched case--seed pair.
+	
+	\begin{center}\begin{minipage}{\linewidth}\centering
+			\refstepcounter{table}\label{tab:pilot}
+			{\small Table \thetable: Matched development costs. Cost is total nearest-integer arc distance.}\par\smallskip
+			{\small\begin{tabular}{@{}rrrrr@{}}\toprule
+					Customers & Recorded seconds & Distance selector & Learned selector & Distance minus learned\\\midrule
+					120&5&83,915&83,949&$-34$\\
+					120&15&83,915&83,915&0\\
+					120&30&83,915&83,915&0\\
+					240&5&154,512&154,771&$-259$\\
+					240&15&153,689&154,090&$-401$\\
+					240&30&153,661&153,944&$-283$\\\bottomrule
+			\end{tabular}}\par\smallskip
+			{\footnotesize Descriptive costs of stored returns, not cold-start service measurements.}
+	\end{minipage}\end{center}
+	
+	Four distance-minus-learned differences are negative and two are zero. There are two matched case--seed pairs, each observed at three dependent checkpoints. A timing defect further limits the interpretation. Before starting the external clock, the controller read the entire checkpoint for its integrity hash. The worker later loaded weights and computed the forward pass inside the clock; the earlier read may have changed the cache state. Neither the size nor the direction of any timing bias was measured. The archived routes have checkable costs, but their checkpoints cannot establish a cold-request frontier. The amended development schedule and both held-out panels had zero launches. The final admission record required all five real launch paths, a fresh completed development schedule, a reviewed final launcher and seal, and a verified 16-hour reservation before held-out execution. Unstarted jobs are neither failures nor ties; there is no confirmatory estimate or verdict.
+	
+	A deployment comparison would need a common request boundary, independent validation by deadline, and a declared treatment of unavailable plans. Separately recording training and warm service can be legitimate if requests per deployment and the restart rate are reported. Table~\ref{tab:pilot} is an example of what should survive a failed timing protocol: physical outcomes and adverse contrasts, with the stronger inference explicitly withheld.
+	
+	\section{Computational laboratory: route validation and graph learning}
+	\label{sec:route-laboratory}
+	
+	Consider a search policy that predicts which movements to retain, then hands that reduced graph to another algorithm. A disappointing answer can have at least three causes: an attractive arc was discarded, search missed a good combination of the remaining arcs, or the output did not describe a legal journey. Small instances let us separate the three. The companion programs implement an exact search over a supplied graph, a separate checker of physical movements and a permutation oracle. A binary input mask stands for the support a predictor might produce; the experiment requires no trained model. That distinction matters: even perfect agreement among three programs could never validate the quality of a learned predictor that none of them uses.
+	
+	\subsection{An exact clock for a single tour}
+	There is one depot, numbered 0, and $n$ customers to serve once each in one trip. Departure is at time zero. A directed arc has a fixed nonnegative integer travel time $d_{ij}$, or is absent. Service may start at customer $j$ anywhere in the closed interval $[a_j,b_j]$ and lasts $s_j$ units. Arriving early permits waiting; finishing service after $b_j$ is legal if it began by $b_j$. The objective is to return to the depot as early as possible by its deadline. In particular, the objective includes waiting and service. All times and the optional candidate mask are supplied before departure.
+	
+	The executable accepts 1--16 customers (the enumeration oracle at most eight), integer times in $[0,10^6]$, ordered window endpoints and depot record $(0,B,0)$. The travel matrix has zero diagonal; $-1$ alone denotes an absent arc, and a zero off the diagonal is a valid travel time. The separate binary mask restricts search; it cannot turn a nonexistent physical arc into a valid movement. The exact input format is in \texttt{code/README.md}.
+	
+	The C++ program stores the earliest attainable end of service $F(S,i)$ for each visited customer set $S$ and endpoint $i$. From $F(\varnothing,0) = 0$, a retained physical arc to an unvisited $j$ offers
+	\begin{equation*}
+		u = \max\{a_j,F(S,i)+d_{ij}\},\qquad
+		F(S\cup\{j\},j)\ \leftarrow\ \min\{F(S\cup\{j\},j),u+s_j\}
+		\quad\text{if }u\le b_j .
+	\end{equation*}
+	An unreached state has value $+\infty$. To close a full tour, the arc $i\to0$ must also exist physically, belong to the support and meet the depot deadline. Recording a predecessor at each successful update recovers a witness. Why can we discard a later label at the same state? The customers still due and all subsequent options are identical, and an earlier departure from the endpoint can always wait to imitate a later departure. Induction on the set size therefore proves optimality for this objective on the stated graph. If distance rather than return time were minimized, an earlier but more expensive prefix need not dominate a later cheaper one. Reusing this recurrence without reconsidering its state would solve the wrong problem.
+	
+	For $n$ customers the implementation takes $\mathcal{O}(n^2 2^n)$ time and $\mathcal{O}(n2^n)$ extra space, apart from reading the matrices. These are bounds on work and storage, not measured running times. The program limits $n$ to 16. The independent Python oracle, capped at eight, simulates every permutation and does not use subset dominance. The independent C checker ignores the solver's predecessors and objective calculation; given a receipt, it checks the visit list and replays each move, including the return.
+	
+	\subsection{Two routes with different costs}
+	A three-by-three matrix suffices. In depot--customer order $(0,1,2)$, let
+	\begin{equation*}
+		D = \begin{pmatrix}0&1&3\\1&0&1\\1&3&0\end{pmatrix},
+		\qquad [a_1,b_1] = [10,10],\quad s_1 = 1,\quad
+		[a_2,b_2] = [0,20],\quad s_2 = 0 .
+	\end{equation*}
+	The depot closes at 13. The order $(0,1,2,0)$ drives for only three units; it waits nine, serves customer 1 for one and returns at 13. The order $(0,2,1,0)$ drives for seven, waits four, serves for one and returns at 12. Both start service at customer 1 exactly on its deadline. Removing candidate arc $2\to1$ makes 13 the earliest supported return, while the physical optimum remains 12. Removing both candidate arcs into the depot leaves both visit orders capable of reaching their final customer but neither capable of closing a supported tour. By contrast, changing the physical deadline to 11 makes the original instance itself infeasible. These two negative answers demand different remedies: a wider candidate set helps only in the first case.
+	
+	From the companion's \texttt{code} directory, \texttt{python3 test\_lab.py} compiles both native programs and runs the checks. The C++ search and Python enumeration agreed on the earliest supported return or the absence of such a tour for all 64 directed supports on the six non-loop arcs of this waiting example, and on 18 additional constructed inputs with one to six customers. The independent C checker replayed every returned route. The controls include the line-network example on doubled time units, a physically prohibited return, a duplicate visit and a false declared cost. An empty receipt is recorded as a nonreturn. A solver's statement that there is no tour is recorded by the checker as a claim without a witness; independent enumeration can settle it on these small inputs. The result is an executable way to teach the distinction between missing support, an invalid route and an infeasible instance. It supplies no estimate of their frequency in a transport fleet.
+	
+	\subsection{A route as a function of its departure time}
+	\label{sec:departure-certificate}
+	
+	A dispatcher holding a completed plan can ask two different questions: if the vehicle leaves now, when will it return; and how late can it leave and still keep every appointment? Subtracting its predicted return time from the depot deadline does not in general give the allowable delay in \emph{departure}: waiting and customer deadlines intervene. The following certificate answers both questions with one number per stop. It also explains why the exact search can discard a later arrival at a given state, whereas a physical route validator must check every intermediate window.
+	
+	Savelsbergh defined forward time slack for a fixed route and related it to waiting and downstream deadlines \cite[Sec.~5 and Table~1 of the 1991 memorandum]{savel92}. His scheduling objective includes minimizing elapsed duration by shifting departure. Here departure time is the argument: the outputs are the feasible interval and earliest absolute return at each departure. Both calculations rely on waiting and fixed travel times.
+	
+	\begin{definition}[Feasible departure set and return profile]
+		Fix an order $r = (v_0,v_1,\ldots,v_n,v_{n+1})$ with $n\in\mathbb{Z}_{\ge1}$, $v_0 = v_{n+1} = 0$, and every mandatory customer occurring exactly once. Leg $i$ is the directed movement $v_i\to v_{i+1}$, of fixed duration $d_i\ge0$ if it exists. At position $i = 1,\ldots,n$, service of duration $s_i\ge0$ must \emph{start} in the closed interval $[a_i,b_i]$; set $s_0 = 0$. Waiting is allowed. The depot accepts returns through time $B$. For a departure $\delta\ge0$, let $R_r(\delta)$ be the earliest attainable return respecting every constraint, or $+\infty$ if impossible. Its finite domain $D_r$ is the feasible departure set. If the question concerns candidate support, remove prohibited legs before forming the profile; for physical validity use the physical graph.
+	\end{definition}
+	
+	\begin{theorem}[Exact departure interval and return profile]
+		\label{thm:departure-profile}
+		If any leg is absent, including the return, $D_r$ is empty. Otherwise compute backward
+		\begin{equation*}
+			L_{n+1} = B,\qquad L_i = \min\{b_i,\ L_{i+1}-s_i-d_i\}\quad(i = n,\ldots,1),
+			\qquad T_r = L_1-d_0 .
+		\end{equation*}
+		If some $L_i<a_i$ or $T_r<0$, then $D_r$ is empty. In all other cases $D_r = [0,T_r]$. Put $h_i = s_i+d_i$ for $i = 0,\ldots,n$. On this interval the exact earliest return is
+		\begin{equation*}
+			R_r(\delta) = 
+			\max\!\left\{\delta+\sum_{j = 0}^{n}h_j,\
+			\max_{i\in[n]}\left(a_i+\sum_{j = i}^{n}h_j\right)\right\}.
+		\end{equation*}
+		For integer clocks and integral data, intersect the departure interval with the allowed integer times.
+	\end{theorem}
+	
+	\begin{proof}
+		Work backward from the depot. Once the suffix from position $i+1$ is feasible, a start $u$ at $i$ must satisfy $a_i\le u\le b_i$ and $u+s_i+d_i\le L_{i+1}$. Conversely those inequalities suffice: arriving early at the next stop is harmless because service can wait. The last leg uses the depot deadline in place of a service window. Induction gives the interval $[a_i,L_i]$ of feasible starts for the suffix, or shows it is empty. Reaching position 1 requires $\delta+d_0\le L_1$; this is sufficient since $a_1\le L_1$. In particular the endpoint $T_r$ is attainable, and every larger departure violates a constraint. To compute the return, take the earliest service start at each step. Starting with $u_0 = \delta$, the forward recurrence is $u_i = \max\{a_i,u_{i-1}+h_{i-1}\}$, followed by return at $u_n+h_n$. Expanding the maxima gives the displayed formula; on the backward-certified domain none of these starts misses its deadline.
+	\end{proof}
+	
+	The first term is departure plus all driving and service, without waits. The second term is the greatest of the lower bounds imposed by opening times and the remaining journey. Departing later has no effect while this second term dominates; once the first dominates, each additional unit of delay adds exactly one unit to the return, provided the departure remains feasible. On the feasible interval the profile is nondecreasing and $1$-Lipschitz. The same monotone extension maps explain the subset recurrence above: at a common visited set and endpoint, an earlier end of service is at least as good for every admissible suffix. This argument uses waiting, time-independent leg durations and the single return-time objective. It does not compare prefixes subject to unrecorded loads, driving hours or separate monetary costs.
+	
+	\begin{example}[The earlier return can be less tolerant of delay]
+		Use the preceding two-customer example with depot deadline 13. Along $0,1,2,0$ the backward calculation gives latest service starts $12$ at customer 2 and $10$ at customer 1, hence $T_r = 9$. Its earliest return at departure zero is already 13. It nevertheless tolerates nine units of departure delay because the initial wait absorbs all nine. Along $0,2,1,0$ the latest starts in route order are $7$ and $10$, hence $T_r = 7-3 = 4$. This route returns at 12 for every departure through time 4. When both orders are allowed, the best return is therefore 12 on $[0,4]$, 13 on $(4,9]$, and unattainable thereafter. A delay from 4 to $4+\varepsilon$, with $0<\varepsilon<1$, changes the best return by a full unit. Individual profiles are $1$-Lipschitz on their finite domains; their minimum need not be $1$-Lipschitz on the union, because the best route can disappear from the feasible set.
+	\end{example}
+	
+	This calculation also localizes a disruption. Fix a feasible departure and let $u_i$ be the earliest start at position $i$. If the prefix is unchanged but service at $i$ is forced to start $\eta\ge0$ later, the order remains completable exactly when $\eta\le L_i-u_i$: that is the width remaining in the suffix's admissible start interval. On the earlier-returning order, customer 2 admits service through time 20 and is reached at 3. Its own apparent slack is $20-3 = 17$, but the downstream appointment leaves only $7-3 = 4$ usable units there. At customer 1 the usable slack is zero. The two separate allowances here are four and zero; that pair alone does not demonstrate double counting.
+	
+	For a strict example take two customers with windows $[0,1]$, zero travel and service throughout, departure zero and depot deadline 1. A one-unit additional hold immediately before either service, by itself, is feasible. Inserting both holds successively delays the return to 2 and misses the deadline. Individual one-stop allowances are measured from the same undisturbed schedule; they are not additive budgets for successive holds.
+	
+	For one proposed route this is a linear-time forward/backward diagnostic; it is not a linear-time optimizer over orders. The companion's \texttt{lessons/route\_slack.py} checks the backward interval and closed-form return against independent forward replay on 6,912 constructed two-stop specifications. The cumulative-hold counterexample is also executable in \texttt{lessons/decision\_boundaries.py}. Testing the latest departure and a departure just after it is a useful boundary check: a validator that treats a closed deadline as strict, or omits the depot return, can give an incorrect answer precisely at dispatch time.
+	
+	\subsection{A graph filter that can learn the wrong rule}
+	A small Python experiment complements the routing program. Its purpose is to distinguish information, representability and training behavior while all three remain inspectable. It is not fitted to traffic data. Put three detectors on a directed ring. At detector $i$ compute
+	\begin{equation*}
+		\hat y_i = \max\{0,a x_i+b x_{s(i)}\}
+	\end{equation*}
+	with two real weights shared across vertices. Compare the predecessor on the ring, $s(i) = i-1\pmod3$, with self-only communication $s(i) = i$ and the reversed ring $s(i) = i+1\pmod3$. The two stipulated target laws are spatial, $y_i = [(x_i+3x_{i-1})/4]_+$, and local, $y_i = [x_i]_+$. The spatial law favors the chosen orientation by construction; the local law does not require neighbors. All models see the same eight training signals with coordinates in $\{-1,1\}$ and the same 64 disjoint evaluation signals with coordinates in $\{-2,-1/2,1/2,2\}$. No claim about site transfer, temporal drift or operational accuracy follows from these grids.
+	
+	The program fits both coefficients by full-batch gradient descent on nodewise squared error, for 900 steps of size 0.12, taking derivative zero at the ReLU kink. Its first initialization $(.28,.11)$ passed information along the right arcs but failed to fit the exact spatial law: it produced test MSE $0.1328125$. The self-only control gave $0.48828125$ on the same loss. Reversing the starting weights to $(.11,.28)$ gave a road-model MSE below $10^{-8}$ on the unrounded diagnostic; on the local law that second initialization instead yielded $0.484375$ for the road model while the self-only model fitted the local rule to numerical precision. Both complete sets of outputs, including the reversed graph, accompany the script. The second initialization is a diagnostic motivated by the first result, not an independently selected test protocol.
+	
+	The distinction can be seen without fitting anything. Coefficients $(1/4,3/4)$ on the correct graph represent the spatial target exactly; the self-only filter cannot separate two signals whose local input agrees but whose predecessor differs. Conversely $(1,0)$ represents the local target on all three graphs. Gradient descent need not discover a representation merely because one exists. As a separate implementation check, the script permutes all three detector names in each of the six possible ways, transports the sender indices with them, and checks that every output permutes with its detector. This is a finite software check of the implemented map, not empirical evidence that a trained model transfers to a fourth site. Run \texttt{python3 lessons/graph\_filter.py} from the companion directory.
+	
+	\subsection{Three implementation details worth reading}
+	Short excerpts from the companion make the division of responsibility visible. Each one is executable code taken from the supplied program. In the first, an edge supplies a number to a predictor. In the second, an edge can exclude a return from the set of tours. In the third, the same kind of restriction is recorded separately from physical validity. Interchanging these meanings would change the scientific experiment.
+	
+	\noindent\begin{minipage}{\linewidth}\smallskip\textbf{Python: the graph as information.} The sender map determines whose current reading enters the model. Reversing its direction changes the information at a receiver even though the number of coefficients stays fixed.
+	{\footnotesize\begin{verbatim}
+def forward(x, sender, weights):
+    a,b = weights
+    return [max(0.,a*xi+b*x[sender[i]]) for i, xi in enumerate(x)]
+	\end{verbatim}}\end{minipage}
+	
+	\noindent\begin{minipage}{\linewidth}\smallskip\textbf{C++26: the graph as a search restriction.} The decoder completes a tour only if the arc from its final customer to the depot is admissible. The test on \texttt{close[0]} enforces the depot deadline after that journey.
+	{\footnotesize\begin{verbatim}
+Time best = inf;
+int last = -1;
+for(int j = 1; j<m; ++j) {
+    Time t = earliest[index(full, j)];
+    if(t == inf || !admissible(j, 0)) continue; // including the closing edge
+    t += duration[j * m];
+    if (t <= close[0] && t < best) {
+        best = t;
+        last = j;
+    }
+}
+	\end{verbatim}}\end{minipage}
+	
+	\noindent\begin{minipage}{\linewidth}\smallskip\textbf{C23: the graph as a physical network.} The validator walks the submitted sequence. A missing physical arc invalidates the route; an excluded candidate arc sets a separate support flag. Waiting advances the clock, and the window is checked before service time is added.
+		{\footnotesize\begin{verbatim}
+for(int k = 1; k <= m; ++k) {
+    int i = route[k - 1], j = route[k];
+    if (d[i][j] < 0) invalid("physical_arc");
+    if(!mask[i][j]) supported = false;
+    now += d[i][j];
+    travel += d[i][j];
+    if (now < w[j].left) now = w[j].left;
+    if (now > w[j].right) invalid(j? "service_start_window" : "return_deadline");
+    now += w[j].service;
+}
+	\end{verbatim}}\end{minipage}
+	
+	One useful exercise is to remove all permitted return arcs while leaving the physical matrix unchanged. The search then has no supported tour. Give the validator a previously feasible physical route and the same mask: it still validates physical travel, now with support reported as absent. No difference in predicted scores is needed to produce either outcome.
+	
+	\paragraph{What the language-level checks establish.}
+	The subset solver compiles in GCC's C++26 mode. Its 32-bit unsigned mask represents the visited set, and its table offsets have type \texttt{std::size\_t}. For a configured limit $n$, both $2^n$ and $2^n(n+1)$ must fit their respective types. A C++26 \texttt{static\_assert} selects a diagnostic at compile time explaining which bound failed. Setting the template limit to 32 deliberately fails: although 32 bits can represent any one such subset, this implementation also stores the number of subsets in a 32-bit unsigned type, which cannot represent $2^{32}$. The working limit is 16; a directed cycle with exactly 16 customers exercises its highest enabled bit and has the single possible return time 17. The independent C23 checker replayed that tour, and both native programs rejected an input with 17 customers. These checks address indexing and the stated program contract; they say nothing about how well a heuristic might perform on large routing instances.
+	
+	\section{Choosing a method for a transport study}
+	Table~\ref{tab:choice} gives a practical reading of the case studies. Someone choosing a method should start in the left column: it specifies the decision they actually face. Moving to a different row changes both the comparator and the evidence required.
+	\begin{table}[htbp]\centering
+		\caption{Match the comparison to the intended use.}\label{tab:choice}
+		\small\renewcommand{\arraystretch}{1.19}
+		\begin{tabularx}{\linewidth}{@{}L{.21\linewidth}YL{.31\linewidth}@{}}\toprule
+			Question & Comparison that addresses it & Quantity to report \\ \midrule
+			Forecast at familiar detectors & Same forecaster, with road edges, rewired edges, or self-transitions; also compare a predictor seeing local history and identity. & Held-out error by horizon, in original units, on the same observed detector--time pairs. \\
+			Choose a repair rule & Same destruction, starting plan, stopping rule and solver, with learned or handcrafted repair. & Paired differences in validated plan cost; cost of training and inference. \\
+			Choose a dispatch system & Complete systems, with the same revealed requests, deadlines, repair rules as declared, and a prespecified fallback for missing plans. & Valid on-time fraction on all jobs; cost and missed service after fallback on all jobs; paired cost on jointly valid returns as a secondary quantity. \\
+			Invest in a new forecaster & Same operational planner with each forecast, followed by a separate comparison of complete pipelines. & Realized or simulated decision cost, labelled by setting; include service and shortage costs. \\ \bottomrule
+		\end{tabularx}
+	\end{table}
+	
+	\subsection{A small study suitable for a university team}\label{sec:design}
+	Consider PEMS-BAY and one specific question: does exchanging recent readings over road edges reduce one-hour speed error at previously unseen sites on a named corridor? This is a proposed study. Before fitting, archive the data hash, timestamps and time zone, road graph version, sensor list, units, observation masks and evidence of receipt times. Select the corridor from the map without viewing its speeds and publish its IDs. Split timestamps into 70\% training, 10\% validation and 20\% test; record the exact cut dates and admit a window only when all twelve five-minute targets lie within one partition. Train and tune on the induced graph of non-corridor sites. Withhold the corridor readings, identifiers and incident edges from fitting, including scaling, gap filling and graph learning. At test time reveal the new sites, surveyed links and only the past hour of readings received by each origin. Use an unseen-ID token fixed before test, and audit any external weights for overlap. If receipt histories or original masks cannot be authenticated, label the result as retrospective on the available archive and withhold a real-time interpretation.
+	
+	Fit the same temporal predictor with directed road communication, self-only communication, and one prespecified rewired road graph. Keep model dimensions, histories, preprocessing, tuning trials and execution resources matched. Use a fixed seed for directed edge swaps preserving in- and out-degrees; reject loops and duplicates, and move each outgoing weight with its source before applying the same transition normalization. Record the train and test graphs and rewiring rule separately so the training control uses no reserved site. Compare persistence, the training-site median by time of week and an identity-aware local predictor. Before evaluating the test block, freeze a numerical issue-to-delivery deadline shorter than the forecast horizon, common hardware and memory allowance, tuning trial limit, training stopping rule and fallback: if required history is missing and the model abstains, or if a prediction is otherwise missing, late or nonfinite, use the training-site median for that time of week, or the global training median if the bin is empty. Require at least one observed training speed. Report native on-time coverage separately.\par\smallskip On the corridor, let $\mathcal O$ be the set of reserved-detector and forecast-origin pairs $(i,t)$ in the test analysis for which the target speed at $t+12$ is observed. Write $\tilde y^{a}_{i,t+12\mid t}$ for the prediction associated with that origin, using the fallback if method $a$ has not delivered a finite value by its deadline. The primary difference in MAE, in the original speed units, is
+	\begin{equation*}
+		\Delta = \frac{1}{|\mathcal O|}\sum_{(i,t)\in\mathcal O}
+		\bigl(|y_{i,t+12}-\tilde y^{\rm road}_{i,t+12\mid t}|
+		-|y_{i,t+12}-\tilde y^{\rm self}_{i,t+12\mid t}|\bigr).
+		%
+	\end{equation*}
+	Report $|\mathcal O|$ and require it to be positive. A negative $\Delta$ favors the road system on these observed targets, including any fallback use. Score known sites separately. One rewiring compares two particular communication graphs; inference about a distribution of random graphs requires several independently drawn, prespecified rewirings. For temporal uncertainty resample paired contiguous time blocks with all sensors together; fix the block scheme before testing and compute each estimate as the sum of paired error differences divided by the total observed count in its blocks. Averaging block means equally can change the estimand when coverage varies. Intervals depend on the assumed temporal dependence and concern dates on this corridor, not a population of cities. Dispatch savings require an additional planner and observed or explicitly simulated service outcomes.
+	
+	For routing, start the external monotonic clock when the request arrives. Parsing, graph construction, first access to weights on a cold request, transfer, forward computation, synchronized completion, decoding, search, repair, serialization and independent validation must fit the allowance. Report hardware, worker affinity and parallelism, peak memory, search limits and sample counts. A service with resident weights can additionally report warm requests, with the initialization cost and restart frequency shown. Report training and tuning separately or allocate them over a stated deployment volume. Prespecify the fallback and service penalties for missed or invalid returns. A solver returning one valid on-time route in 100 requests has 1\% native coverage. Its cost on that one return cannot determine its value on the other 99.
+	
+	\subsection{Implications for teaching and practice}
+	Three board exercises connect the representations to the results. Draw the $D,J,A,B$ road network in Section~\ref{sec:threegraphs} and identify the same delivery leg first as a walk, then as an arc, then as a variable in a constraint. Trace both customer orders in Section~\ref{sec:maskexample} and mark the first missed deadline. Finally, calculate the error and excess decision cost for both forecasts in Section~\ref{sec:tworoutes}. The first exercise changes what an edge means, the second separates a legal move from a viable route, and the third shows why the most accurate forecast may select the more costly action.
+	
+	\paragraph{Three variations for the board.}
+	\emph{Can the edge weights explain the forecast change?} Two row-normalized message operators differ by at most $1/5$ in total variation per row, and the available speeds span 25 mph. After two message steps a difference of 10 mph would exceed $25[1-(4/5)^2] = 9$ mph. At least one premise, or some other part of the forecasting pipeline, must have changed. A difference of 7 mph is compatible with the bound; it does not establish that the weights caused it.
+	
+	\emph{Can pruning destroy every tour?} In an undirected ten-site instance, taking all true tour marginals at least $2/25$ guarantees connectivity. If the discarded marginal mass is $0.7$, the probability that an entire tour drawn from the original distribution survives is at least $0.3$. If all that is known instead is that the retained graph is connected, the probability conclusion does not follow. Ask students which statement a neural score table, with neither exact per-instance marginals nor valid bounds that imply the certificates, permits: neither certificate follows just from the scores.
+	
+	\emph{What if the costly sensor measures only a shared road?} In Example~\ref{ex:trunk}, even an arbitrarily large common surcharge on the trunk cannot reverse the order of the two routes. But adding $0.4$ to the direct branch and subtracting $0.4$ from each of the two detour arcs changes their nominal costs from $(10,11)$ to $(10.4,10.2)$. Before paying for a finer sensor, identify the \emph{difference} between the actions whose costs it can resolve.
+	
+	The evidence suggests three different first comparisons. Where a new detector has no trained identity, put road, rewired and self-only communication on the same future targets before investing in a larger architecture. Where search is expensive, compare learned selection and ordering to a distance prior on the same pre-ranking pool, with the same count retained, then allow each complete system its full search and account for return rates. Where forecasts trigger replenishment, compare the decisions induced by a tree model and a neural model under the same planner and service costs. Each experiment can favor the simpler alternative without being a failed experiment.
+	
+	The examples also explain why these questions cannot be collapsed into one leaderboard. Two triangles can retain every site's required degree and still admit no spanning tour. A graph filter can contain the exact target function and still fail to learn it from a particular initialization. A forecast can lose on squared error and still choose the cheaper delivery. For an operator, the informative result names the information available when the decision was taken, the computation that converted it into an action, and the cost or service outcome actually observed.
+	
+	%------------------------------------------------------------------------------%
+	
+	\section*{Data and Code Availability}
+	
+	The companion package includes the source code, worked examples, and data extracts used to recalculate selected dispatch scores and routing benchmark summaries. The Python scripts reproduce the numerical examples. For small routing instances with time windows, a C++26 solver finds the earliest feasible return to the depot using the permitted arcs, and a separate C23 program checks a proposed route against the instance constraints. The package README identifies the data sources and software requirements. From the unpacked directory, run python3 \verb|check_examples.py| to execute all eleven checks and compare their outputs with the supplied reference outputs. The author's project repository is \url{https://github.com/NQBH/GNN_routing}.
+	
+	%------------------------------------------------------------------------------%
+	
+	\section*{Acknowledgment}
+	
+	The author gratefully acknowledges funding from the University of Management and Technology, Ho Chi Minh City (UMT HCMC), and thanks the university administration and the School of Technology (SoT) for providing the facilities used in this work.
+	
+	%------------------------------------------------------------------------------%
+	
+	\phantomsection\addcontentsline{toc}{section}{References}
+	\begin{thebibliography}{99}\setlength{\itemsep}{1pt plus .4pt minus .4pt}
+		\bibitem{ba} Y. Ba, X. Lin, C. Zhou, R. Zheng, Z. Wang, X. Liang, Z. Lu, J. Sun, Y. Qian and Q. Zhang. \href{https://arxiv.org/html/2602.21761v2}{Survey on neural routing solvers}. arXiv:2602.21761v2, 2026.
+		\bibitem{hopfield} J. J. Hopfield and D. W. Tank. \href{https://doi.org/10.1007/BF00339943}{\textquotedblleft Neural\textquotedblright{} computation of decisions in optimization problems}. \emph{Biological Cybernetics} 52, 141--152, 1985.
+		\bibitem{gasse} M. Gasse, D. Ch\'etelat, N. Ferroni, L. Charlin and A. Lodi. \href{https://proceedings.neurips.cc/paper/2019/file/d14c2267d848abeb81fd590f371d39bd-Paper.pdf}{Exact combinatorial optimization with graph convolutional neural networks}. \emph{Advances in Neural Information Processing Systems} 32, 2019.
+		\bibitem{tdorbit} T. tom Dieck. \href{https://www.uni-math.gwdg.de/tammo/d01.pdf}{\emph{Representation Theory}}. Author's preliminary notes, 13 November 2011, Sec.~1.3, Example~1.3.3.
+		\bibitem{holzinfo} H. Holzmann and M. Eulert. \href{https://doi.org/10.1214/13-AOAS709}{The role of the information set for forecasting---with applications to risk management}. \emph{Annals of Applied Statistics} 8(1), 595--621, 2014; \href{https://arxiv.org/abs/1404.7653v1}{author version}, Sec.~2.2, Cor.~2.
+		\bibitem{tpoint} T. Gneiting. \href{https://doi.org/10.1198/jasa.2011.r10138}{Making and evaluating point forecasts}. \emph{Journal of the American Statistical Association} 106(494), 746--762, 2011.
+		\bibitem{dcrnn} Y. Li, R. Yu, C. Shahabi and Y. Liu. \href{https://arxiv.org/abs/1707.01926v3}{Diffusion convolutional recurrent neural network: Data-driven traffic forecasting}. \emph{International Conference on Learning Representations}, 2018.
+		\bibitem{graphwavenet} Z. Wu, S. Pan, G. Long, J. Jiang and C. Zhang. \href{https://doi.org/10.24963/ijcai.2019/264}{Graph WaveNet for deep spatial-temporal graph modeling}. \emph{IJCAI}, 1907--1913, 2019.
+		\bibitem{stid} Z. Shao, Z. Zhang, F. Wang, W. Wei and Y. Xu. \href{https://doi.org/10.1145/3511808.3557702}{Spatial-temporal identity: A simple yet effective baseline for multivariate time series forecasting}. \emph{CIKM}, 4454--4458, 2022.
+		\bibitem{abatekern} A. Abate, F. Redig and I. Tkachev. \href{https://doi.org/10.1016/j.spl.2014.01.009}{On the effect of perturbation of conditional probabilities in total variation}. \emph{Statistics \& Probability Letters} 88, 1--8, 2014, Thm.~2, Eq.~(2.2).
+		\bibitem{lobelparr} S. Lobel and R. Parr. \href{https://rlj.org/papers/lobel2024optimal}{An optimal tightness bound for the simulation lemma}. \emph{Reinforcement Learning Journal} 2, 785--797, 2024; \href{https://arxiv.org/abs/2406.16249v2}{author version}, Secs.~3.2 and 3.4.
+		\bibitem{mcmt} D. A. Levin and Y. Peres, with contributions by E. L. Wilmer. \href{https://doi.org/10.1090/mbk/107}{Markov Chains and Mixing Times}. Second edition, American Mathematical Society, 2017.
+		\bibitem{pemsfields} California Department of Transportation. \href{https://pems.dot.ca.gov/}{Performance Measurement System (PeMS)}. Five-minute data field specification, ``Station-Level Fields,'' field ``Avg Speed'' (accessed 1 December 2026).
+		\bibitem{tstae} H. Liu, Z. Dong, R. Jiang, J. Deng, J. Deng, Q. Chen and X. Song. \href{https://doi.org/10.1145/3583780.3615160}{Spatio-temporal adaptive embedding makes vanilla transformer SOTA for traffic forecasting}. \emph{CIKM}, 4125--4129, 2023. Tables cited from \href{https://arxiv.org/pdf/2308.10425v5}{arXiv:2308.10425v5}.
+		\bibitem{tscore} T. Gneiting and A. E. Raftery. \href{https://doi.org/10.1198/016214506000001437}{Strictly proper scoring rules, prediction, and estimation}. \emph{Journal of the American Statistical Association} 102(477), 359--378, 2007.
+		\bibitem{tchronos} A. F. Ansari et al. \href{https://arxiv.org/abs/2403.07815v3}{Chronos: Learning the language of time series}. \emph{Transactions on Machine Learning Research}, 2024.
+		\bibitem{fwl} K. Xu, W. Hu, J. Leskovec and S. Jegelka. \href{https://arxiv.org/abs/1810.00826v3}{How powerful are graph neural networks?} \emph{International Conference on Learning Representations}, 2019.
+		\bibitem{bellmandp} R. Bellman. \href{https://doi.org/10.1145/321105.321111}{Dynamic programming treatment of the travelling salesman problem}. \emph{Journal of the ACM} 9(1), 61--63, 1962.
+		\bibitem{freinf} R. J. Williams. \href{https://doi.org/10.1007/BF00992696}{Simple statistical gradient-following algorithms for connectionist reinforcement learning}. \emph{Machine Learning} 8, 229--256, 1992.
+		\bibitem{fkarp} R. M. Karp. \href{https://doi.org/10.1007/978-1-4684-2001-2_9}{Reducibility among combinatorial problems}. In R. E. Miller and J. W. Thatcher (eds.), with J. D. Bohlinger (associate ed.), \emph{Complexity of Computer Computations}, 85--103, Plenum Press, 1972.
+		\bibitem{fitp} J. Zhao and M. Xiao. \href{https://doi.org/10.4230/LIPIcs.MFCS.2025.93}{Improved approximation algorithms for capacitated vehicle routing with fixed capacity}. \emph{50th International Symposium on Mathematical Foundations of Computer Science}, LIPIcs 345, article 93, 2025.
+		\bibitem{aelastic} R. Durbin and D. Willshaw. \href{https://doi.org/10.1038/326689a0}{An analogue approach to the travelling salesman problem using an elastic net method}. \emph{Nature} 326, 689--691, 1987.
+		\bibitem{aptr} O. Vinyals, M. Fortunato and N. Jaitly. \href{https://proceedings.neurips.cc/paper_files/paper/2015/file/29921001f2f04bd3baee84a12e98098f-Paper.pdf}{Pointer networks}. \emph{Advances in Neural Information Processing Systems} 28, 2015.
+		\bibitem{am} W. Kool, H. van Hoof and M. Welling. \href{https://arxiv.org/abs/1803.08475v3}{Attention, learn to solve routing problems!} \emph{International Conference on Learning Representations}, 2019.
+		\bibitem{apomo} Y.-D. Kwon, J. Choo, B. Kim, I. Yoon, Y. Gwon and S. Min. \href{https://papers.nips.cc/paper_files/paper/2020/file/f231f2107df69eab0a3862d50018a9b2-Paper.pdf}{POMO: Policy optimization with multiple optima for reinforcement learning}. \emph{Advances in Neural Information Processing Systems} 33, 2020.
+		\bibitem{amat} Y.-D. Kwon, J. Choo, I. Yoon, M. Park, D. Park and Y. Gwon. \href{https://proceedings.neurips.cc/paper/2021/file/29539ed932d32f1c56324cded92c07c2-Paper.pdf}{Matrix encoding networks for neural combinatorial optimization}. \emph{Advances in Neural Information Processing Systems} 34, 2021.
+		\bibitem{abq} D. Drakulic, S. Michel, F. Mai, A. Sors and J.-M. Andreoli. \href{https://proceedings.neurips.cc/paper_files/paper/2023/file/f445ba15f0f05c26e1d24f908ea78d60-Paper-Conference.pdf}{BQ-NCO: Bisimulation quotienting for efficient neural combinatorial optimization}. \emph{Advances in Neural Information Processing Systems} 36, 2023.
+		\bibitem{hjoshi} C. K. Joshi, T. Laurent and X. Bresson. \href{https://arxiv.org/abs/1906.01227v2}{An efficient graph convolutional network technique for the travelling salesman problem}. arXiv:1906.01227v2, 2019.
+		\bibitem{cutapp} D. Applegate, R. Bixby, V. Chv\'atal and W. Cook. \href{https://www.math.uwaterloo.ca/~bico/papers/findcuts.pdf}{Finding cuts in the TSP: A preliminary report}. DIMACS Technical Report 95-05, March 1995.
+		\bibitem{hdorn} J. Dornemann. \href{https://doi.org/10.3389/fams.2023.1155356}{Solving the capacitated vehicle routing problem with time windows via graph convolutional network assisted tree search and quantum-inspired computing}. \emph{Frontiers in Applied Mathematics and Statistics} 9, 1155356, 2023.
+		\bibitem{hdif} Z. Sun and Y. Yang. \href{https://proceedings.neurips.cc/paper_files/paper/2023/hash/0ba520d93c3df592c83a611961314c98-Abstract-Conference.html}{DIFUSCO: Graph-based diffusion solvers for combinatorial optimization}. \emph{Advances in Neural Information Processing Systems} 36, 2023.
+		\bibitem{haco} H. Ye, J. Wang, Z. Cao, H. Liang and Y. Li. \href{https://proceedings.neurips.cc/paper_files/paper/2023/hash/883105b282fe15275991b411e6b200c5-Abstract-Conference.html}{DeepACO: Neural-enhanced ant systems for combinatorial optimization}. \emph{Advances in Neural Information Processing Systems} 36, 2023.
+		\bibitem{hxia} Y. Xia, X. Yang, Z. Liu, Z. Liu, L. Song and J. Bian. \href{https://proceedings.mlr.press/v235/xia24f.html}{Position: Rethinking post-hoc search-based neural approaches for solving large-scale traveling salesman problems}. \emph{Proceedings of Machine Learning Research} 235, 54178--54190, 2024.
+		\bibitem{hmin} Y. Min. \href{https://arxiv.org/abs/2406.09441v1}{Comment on paper: Position: Rethinking post-hoc search-based neural approaches for solving large-scale traveling salesman problems}. arXiv:2406.09441v1, 2024.
+		\bibitem{hgsvidal} T. Vidal. \href{https://arxiv.org/abs/2012.10384v2}{Hybrid genetic search for the CVRP: Open-source implementation and SWAP* neighborhood}. \emph{Computers \& Operations Research} 140, 105643, 2022.
+		\bibitem{nlns} A. Hottung and K. Tierney. \href{https://doi.org/10.3233/FAIA200124}{Neural large neighborhood search for the capacitated vehicle routing problem}. \emph{ECAI}, 2020. \href{https://arxiv.org/pdf/1911.09539v2}{Author version}.
+		\bibitem{dpdp} W. Kool, H. van Hoof, J. Gromicho and M. Welling. \href{https://doi.org/10.1007/978-3-031-08011-1_14}{Deep policy dynamic programming for vehicle routing problems}. \emph{CPAIOR}, LNCS 13292, 190--213, 2022.
+		\bibitem{neurolkh} L. Xin, W. Song, Z. Cao and J. Zhang. \href{https://proceedings.neurips.cc/paper_files/paper/2021/file/3d863b367aa379f71c7afc0c9cdca41d-Paper.pdf}{NeuroLKH: Combining deep learning model with Lin-Kernighan-Helsgaun heuristic for solving the traveling salesman problem}. \emph{Advances in Neural Information Processing Systems} 34, 2021.
+		\bibitem{heldkarppot} M. Held and R. M. Karp. \href{https://doi.org/10.1287/opre.18.6.1138}{The traveling-salesman problem and minimum spanning trees}. \emph{Operations Research} 18(6), 1138--1162, 1970.
+		\bibitem{pyvrp} N. A. Wouda, L. Lan and W. Kool. \href{https://doi.org/10.1287/ijoc.2023.0055}{PyVRP: A high-performance VRP solver package}. \emph{INFORMS Journal on Computing} 36(4), 943--955, 2024.
+		\bibitem{libura00} M. Libura. \href{https://bibliotekanauki.pl/articles/205967.pdf}{Quality of solutions for perturbed combinatorial optimization problems}. \emph{Control and Cybernetics} 29(1), 2000.
+		\bibitem{dspo} A. N. Elmachtoub and P. Grigas. \href{https://doi.org/10.1287/mnsc.2020.3922}{Smart \textquotedblleft Predict, then Optimize\textquotedblright}. \emph{Management Science} 68(1), 9--26, 2022.
+		\bibitem{friedman01} J. H. Friedman. \href{https://doi.org/10.1214/aos/1013203451}{Greedy function approximation: A gradient boosting machine}. \emph{Annals of Statistics} 29(5), 2001. \href{https://www.math.univ-toulouse.fr/~agarivie/Telecom/apprentissage/articles/trebst.pdf}{Author's manuscript}, Algorithm~1.
+		\bibitem{m5accuracy} S. Makridakis, E. Spiliotis and V. Assimakopoulos. \href{https://doi.org/10.1016/j.ijforecast.2021.11.013}{M5 accuracy competition: Results, findings, and conclusions}. \emph{International Journal of Forecasting} 38(4), 1346--1364, 2022.
+		\bibitem{jia} M. Jia, A. H. Schrotenboer and F. Chen. \href{https://doi.org/10.1287/trsc.2024.0613}{Scenario predict-then-optimize for data-driven online inventory routing}. \emph{Transportation Science} 59(5), 1032--1056, 2025. Table numbering follows \href{https://arxiv.org/html/2401.17787v3}{arXiv:2401.17787v3}.
+		\bibitem{euro} W. Kool, L. Bliek, D. Numeroso, Y. Zhang, T. Catshoek, K. Tierney, T. Vidal and J. Gromicho. \href{https://proceedings.mlr.press/v220/kool23a.html}{The EURO Meets NeurIPS 2022 vehicle routing competition}. \emph{Proceedings of Machine Learning Research} 220, 35--49, 2023.
+		\bibitem{savel92} M. W. P. Savelsbergh. \href{https://doi.org/10.1287/ijoc.4.2.146}{The vehicle routing problem with time windows: Minimizing route duration}. \emph{ORSA Journal on Computing} 4(2), 146--154, 1992. \href{https://pure.tue.nl/ws/files/1661516/345296.pdf}{COSOR Memorandum 91-03}, 1991.
+	\end{thebibliography}
+\end{document}

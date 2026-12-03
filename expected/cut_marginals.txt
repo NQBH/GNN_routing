@@ -1,0 +1,3 @@
+Six sites: 18 label tours; internal = 2/3, crossing = 2/9; cycles retained at 1/2 = 0.
+Eight sites: 36 label tours; at 1/8 the support is connected; one cut bridge, zero retained Hamiltonian cycles; discarded marginal mass = 1.
+15 cut-size extremizers checked on K_3 through K_8.

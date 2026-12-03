@@ -1,0 +1,16 @@
+g++ (Debian 14.2.0-19) 14.2.0
+gcc (Debian 14.2.0-19) 14.2.0
+C++26 computed diagnostic rejected a 32-bit shift count
+C++26 / C23; strict ISO dialects, -pedantic-errors; no fallback
+Python 3.12.14
+trap.txt all physical arcs : ROUTE 8 0 1 2 0 VALID return=8 travel=8 support=yes
+wait.txt all physical arcs : ROUTE 12 0 2 1 0 VALID return=12 travel=7 support=yes
+wait.txt no_2_to_1.mask : ROUTE 13 0 1 2 0 VALID return=13 travel=3 support=yes
+wait.txt no_return_arcs.mask : NO_TOUR
+deadline.txt all physical arcs : NO_TOUR
+64 directed support masks checked against the permutation oracle
+18 deterministic small instances checked against the permutation oracle (seed 714)
+11 independent validator controls passed, including a blocked closing arc
+10 invalid instance/support files rejected by all three readers; valid numeric boundary and malformed receipt distinguished
+16-customer maximum: unique 17-arc cycle certified; 17 customers rejected
+PASS: teaching checks only; no learned model, fleet dataset or runtime benchmark.

@@ -1,0 +1,3 @@
+pyvrp_mean_distance 0.2195689% 0.2674090%
+hgs2012_mean_distance 0.2108777% 0.2838035%
+hgscvrp_mean_distance 0.1108037% 0.1575712%

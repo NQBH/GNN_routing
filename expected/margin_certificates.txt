@@ -1,0 +1,5 @@
+Shared-trunk network: arc radius 1/3; shared-trunk-only radius infinite.
+Independent whole-route prices: radius 1/2. Singleton: radius infinite.
+Three actions: nominal gaps 1 and 2; first tie is against the gap-2 rival at 2/5.
+Exact box-corner comparisons passed on 368 unique-center cost/subspace pairs.
+Tied center: regret 2 for unit maximum-norm error, attaining the diameter bound.

@@ -1,0 +1,6 @@
+Identical fair action laws: mismatch 1/2 for independent bits; for a shared bit, 0 with identical mappings and 1 with reversed mappings.
+Weighted edge loss: interior optimum 3/7; at deterministic labels the open domain has only an infimum.
+Five-site law: q=3/4, discarded mass r=1/4, optimal-and-retained mass 1/2 = q-r.
+At q=r=3/4 the optimal-and-retained mass under another law is 0.
+Geometric-tail example: first moment 3/2; each second-moment term is 3/4 (divergent sum).
+Two unit holds: feasible separately at either stop, infeasible when both are inserted.

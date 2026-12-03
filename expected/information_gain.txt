@@ -1,0 +1,7 @@
+source MSE, local / local+ID / local+ID+flag: 87 62 12
+west P(speed < 35), clear / queued: 0 1/2
+west optimal alert costs, without / with flag: 1/2 1/4
+sharp [20,60] binary-signal bound attained: 400
+transfer MSE, frozen local / ID / ID+flag: 87 62 212 ; refitted oracle: 12
+Exact identity and equality cases: 60 nested partition pairs on each of two finite laws
+Constructed finite laws only; no data fit or traffic benchmark.

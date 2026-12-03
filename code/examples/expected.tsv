@@ -1,0 +1,6 @@
+instance	candidate_support	optimal_return	chosen_order	physical_travel
+trap.txt	all	8	0 1 2 0	8
+wait.txt	all	12	0 2 1 0	7
+wait.txt	no_2_to_1.mask	13	0 1 2 0	3
+wait.txt	no_return_arcs.mask	NO_TOUR	none	NA
+deadline.txt	all	NO_TOUR	none	NA

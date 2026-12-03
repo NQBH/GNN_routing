@@ -1,0 +1,11 @@
+static OptiML Kleopatra -11.94 46 16 38
+dynamic OptiML Kleopatra 10438.53 8 0 92
+dynamic Kleopatra baseline_greedy -50893.41 100 0 0
+dynamic baseline_dqn baseline_greedy 5.84 18 73 9
+Dynamic dynamo empty records: 9 of 100.
+Development only 120 5 -34
+Development only 120 15 0
+Development only 120 30 0
+Development only 240 5 -259
+Development only 240 15 -401
+Development only 240 30 -283
